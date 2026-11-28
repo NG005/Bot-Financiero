@@ -22,7 +22,7 @@ TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID")
 
 LLM_PROVIDER = _env("LLM_PROVIDER", "gemini").lower()  # gemini | openai | anthropic
 _MODELOS_POR_DEFECTO = {
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.8-flash",
     "openai": "gpt-4.1-mini",
     "anthropic": "claude-haiku-5-5",
 }
