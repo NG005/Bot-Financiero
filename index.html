@@ -1,0 +1,4813 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar S&P 500 · Movers</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e;
+    --green: #3fb950; --green-bg: rgba(63,185,80,0.12);
+    --red: #f85149; --red-bg: rgba(248,81,73,0.12);
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+  .container { max-width: 1150px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; }
+  h2 { font-size: 1.15rem; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px; }
+  .badge { background: #21262d; border: 1px solid var(--border); padding: 2px 10px; border-radius: 12px; font-size: 0.85rem; }
+  .alerts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 32px; }
+  .alert-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); }
+  .alert-card.up { border-left-color: var(--green); background: linear-gradient(135deg, var(--green-bg), var(--card) 60%); }
+  .alert-card.down { border-left-color: var(--red); background: linear-gradient(135deg, var(--red-bg), var(--card) 60%); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .ticker { font-size: 1.2rem; font-weight: 700; }
+  .pct { font-size: 1.15rem; font-weight: 700; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .company { font-weight: 500; margin-bottom: 4px; }
+  .meta { color: var(--muted); font-size: 0.82rem; }
+  .news-pill { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: #58a6ff; text-decoration: none; font-size: 0.82rem; line-height: 1.3; }
+  .empty-box { background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  input, select { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
+  input { flex: 1; min-width: 200px; }
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #1c2128; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.row-highlight { background: rgba(255, 255, 255, 0.03); }
+  .news-col a { color: #58a6ff; text-decoration: none; }
+  .news-col a:hover { text-decoration: underline; }
+  @media (max-width: 700px) { .sector-col { display: none; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Radar S&amp;P 500 · Movimientos Diarios</h1>
+    <div class="subtitle">Rueda: <strong>2026-12-04</strong> · Actualizado: 05/12/2026 10:22 ART</div>
+  </header>
+
+  <h2>Movimientos extremos (±6% o más) <span class="badge">20</span></h2>
+  <div class="alerts-grid">
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">COHR</span>
+                    <span class="pct down">-9.53%</span>
+                </div>
+                <div class="company">Coherent Corp.</div>
+                <div class="meta">Cierre: US$ 244.30 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">ORCL</span>
+                    <span class="pct down">-9.44%</span>
+                </div>
+                <div class="company">Oracle Corporation</div>
+                <div class="meta">Cierre: US$ 97.52 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card up">
+                <div class="card-top">
+                    <span class="ticker">FTNT</span>
+                    <span class="pct up">+8.31%</span>
+                </div>
+                <div class="company">Fortinet</div>
+                <div class="meta">Cierre: US$ 178.25 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">MPWR</span>
+                    <span class="pct down">-8.12%</span>
+                </div>
+                <div class="company">Monolithic Power Systems</div>
+                <div class="meta">Cierre: US$ 1339.74 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">AMD</span>
+                    <span class="pct down">-8.01%</span>
+                </div>
+                <div class="company">Advanced Micro Devices</div>
+                <div class="meta">Cierre: US$ 451.14 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">AVGO</span>
+                    <span class="pct down">-7.82%</span>
+                </div>
+                <div class="company">Broadcom</div>
+                <div class="meta">Cierre: US$ 317.18 · Information Technology</div>
+                <a class="news-pill" href="https://www.cnbc.com/2026/12/04/nvidia-broadcom-micron-profit-growth.html" target="_blank">📰 Nvidia, Micron and Broadcom are driving S&amp;P 500 profits. What could go wrong?</a>
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">NVDA</span>
+                    <span class="pct down">-7.81%</span>
+                </div>
+                <div class="company">Nvidia</div>
+                <div class="meta">Cierre: US$ 138.81 · Information Technology</div>
+                <a class="news-pill" href="https://www.investing.com/news/stock-market-news/takeaways-from-nvidia-ceo-huangs-us-house-testimony-5068485" target="_blank">📰 Takeaways from Nvidia CEO Huang’s US House testimony</a>
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">FLEX</span>
+                    <span class="pct down">-7.69%</span>
+                </div>
+                <div class="company">Flex Ltd.</div>
+                <div class="meta">Cierre: US$ 73.98 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">TER</span>
+                    <span class="pct down">-7.58%</span>
+                </div>
+                <div class="company">Teradyne</div>
+                <div class="meta">Cierre: US$ 235.60 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card up">
+                <div class="card-top">
+                    <span class="ticker">AKAM</span>
+                    <span class="pct up">+7.28%</span>
+                </div>
+                <div class="company">Akamai Technologies</div>
+                <div class="meta">Cierre: US$ 108.82 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">INTC</span>
+                    <span class="pct down">-7.22%</span>
+                </div>
+                <div class="company">Intel</div>
+                <div class="meta">Cierre: US$ 58.51 · Information Technology</div>
+                <a class="news-pill" href="https://www.cnbc.com/2026/12/04/jensen-huang-nvidia-testimony-congress-intelligence.html" target="_blank">📰 Jensen Huang to testify at closed-door House Intelligence hearing Dec. 10, committee says</a>
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">ON</span>
+                    <span class="pct down">-7.21%</span>
+                </div>
+                <div class="company">ON Semiconductor</div>
+                <div class="meta">Cierre: US$ 66.39 · Information Technology</div>
+                <a class="news-pill" href="https://finance.yahoo.com/quote/AVGO/" target="_blank">📰 AVGO to report Q4 2026 earnings on 2026-12-09 (después del cierre)</a>
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">LRCX</span>
+                    <span class="pct down">-6.85%</span>
+                </div>
+                <div class="company">Lam Research</div>
+                <div class="meta">Cierre: US$ 196.50 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">VRT</span>
+                    <span class="pct down">-6.81%</span>
+                </div>
+                <div class="company">Vertiv</div>
+                <div class="meta">Cierre: US$ 191.54 · Industrials</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">GEV</span>
+                    <span class="pct down">-6.68%</span>
+                </div>
+                <div class="company">GE Vernova</div>
+                <div class="meta">Cierre: US$ 785.17 · Industrials</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">STX</span>
+                    <span class="pct down">-6.63%</span>
+                </div>
+                <div class="company">Seagate Technology</div>
+                <div class="meta">Cierre: US$ 543.12 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">AMAT</span>
+                    <span class="pct down">-6.53%</span>
+                </div>
+                <div class="company">Applied Materials</div>
+                <div class="meta">Cierre: US$ 321.60 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">MCHP</span>
+                    <span class="pct down">-6.49%</span>
+                </div>
+                <div class="company">Microchip Technology</div>
+                <div class="meta">Cierre: US$ 62.50 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">NXPI</span>
+                    <span class="pct down">-6.35%</span>
+                </div>
+                <div class="company">NXP Semiconductors</div>
+                <div class="meta">Cierre: US$ 268.60 · Information Technology</div>
+                
+            </div>
+            
+            <div class="alert-card down">
+                <div class="card-top">
+                    <span class="ticker">COIN</span>
+                    <span class="pct down">-6.22%</span>
+                </div>
+                <div class="company">Coinbase</div>
+                <div class="meta">Cierre: US$ 91.32 · Financials</div>
+                
+            </div>
+            </div>
+
+  <h2>Todas las acciones del S&amp;P 500 <span class="badge">501</span></h2>
+  <div class="controls">
+    <input type="text" id="search" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrar()">
+    <select id="filterMode" onchange="filtrar()">
+      <option value="all">Todas (501)</option>
+      <option value="up">Solo subas (&gt; 0%)</option>
+      <option value="down">Solo bajas (&lt; 0%)</option>
+      <option value="ext">Solo ±6% o más (20)</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table id="stocksTable">
+      <thead>
+        <tr>
+          <th>Ticker</th>
+          <th>Empresa</th>
+          <th class="sector-col">Sector</th>
+          <th class="num">Cierre</th>
+          <th class="num">Variación</th>
+          <th>Noticia en tu Radar</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-highlight" data-change="8.3060">
+            <td><strong>FTNT</strong></td>
+            <td>Fortinet</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 178.25</td>
+            <td class="num up"><strong>+8.31%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="7.2752">
+            <td><strong>AKAM</strong></td>
+            <td>Akamai Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 108.82</td>
+            <td class="num up"><strong>+7.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="5.8826">
+            <td><strong>ULTA</strong></td>
+            <td>Ulta Beauty</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 673.89</td>
+            <td class="num up"><strong>+5.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="5.8304">
+            <td><strong>F</strong></td>
+            <td>Ford Motor Company</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 11.98</td>
+            <td class="num up"><strong>+5.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="5.6767">
+            <td><strong>COO</strong></td>
+            <td>Cooper Companies (The)</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 61.06</td>
+            <td class="num up"><strong>+5.68%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="4.5755">
+            <td><strong>SBAC</strong></td>
+            <td>SBA Communications</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 181.70</td>
+            <td class="num up"><strong>+4.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="4.2830">
+            <td><strong>NUE</strong></td>
+            <td>Nucor</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 274.16</td>
+            <td class="num up"><strong>+4.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="4.0492">
+            <td><strong>HRL</strong></td>
+            <td>Hormel Foods</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 20.30</td>
+            <td class="num up"><strong>+4.05%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.7638">
+            <td><strong>KR</strong></td>
+            <td>Kroger</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 70.30</td>
+            <td class="num up"><strong>+3.76%</strong></td>
+            <td class="news-col"><a href="https://finance.yahoo.com/quote/KR/" target="_blank">KR reports Q3 2027 earnings: EPS beat (+2.9%)</a></td>
+        </tr>
+        
+        <tr class="" data-change="3.7440">
+            <td><strong>CCI</strong></td>
+            <td>Crown Castle</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 85.90</td>
+            <td class="num up"><strong>+3.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.7028">
+            <td><strong>ZTS</strong></td>
+            <td>Zoetis</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 81.50</td>
+            <td class="num up"><strong>+3.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.6732">
+            <td><strong>GM</strong></td>
+            <td>General Motors</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 84.39</td>
+            <td class="num up"><strong>+3.67%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.4788">
+            <td><strong>STLD</strong></td>
+            <td>Steel Dynamics</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 232.91</td>
+            <td class="num up"><strong>+3.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.3161">
+            <td><strong>VRSN</strong></td>
+            <td>Verisign</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 337.42</td>
+            <td class="num up"><strong>+3.32%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.3007">
+            <td><strong>AMT</strong></td>
+            <td>American Tower</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 187.78</td>
+            <td class="num up"><strong>+3.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.2389">
+            <td><strong>NEM</strong></td>
+            <td>Newmont</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 114.43</td>
+            <td class="num up"><strong>+3.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.1764">
+            <td><strong>MNST</strong></td>
+            <td>Monster Beverage</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 45.15</td>
+            <td class="num up"><strong>+3.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.0965">
+            <td><strong>DG</strong></td>
+            <td>Dollar General</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 138.17</td>
+            <td class="num up"><strong>+3.10%</strong></td>
+            <td class="news-col"><a href="https://finance.yahoo.com/quote/DG/" target="_blank">DG reports Q3 2027 earnings: EPS beat (+2.3%)</a></td>
+        </tr>
+        
+        <tr class="" data-change="3.0332">
+            <td><strong>GEN</strong></td>
+            <td>Gen Digital</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 32.27</td>
+            <td class="num up"><strong>+3.03%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.0124">
+            <td><strong>CVNA</strong></td>
+            <td>Carvana</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 73.18</td>
+            <td class="num up"><strong>+3.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.0005">
+            <td><strong>MRNA</strong></td>
+            <td>Moderna</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 253.34</td>
+            <td class="num up"><strong>+3.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.9784">
+            <td><strong>DLTR</strong></td>
+            <td>Dollar Tree</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 152.82</td>
+            <td class="num up"><strong>+2.98%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.9693">
+            <td><strong>VTRS</strong></td>
+            <td>Viatris</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 20.46</td>
+            <td class="num up"><strong>+2.97%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.9660">
+            <td><strong>TRGP</strong></td>
+            <td>Targa Resources</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 312.09</td>
+            <td class="num up"><strong>+2.97%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.9274">
+            <td><strong>VRSK</strong></td>
+            <td>Verisk Analytics</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 202.52</td>
+            <td class="num up"><strong>+2.93%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.9126">
+            <td><strong>ZBH</strong></td>
+            <td>Zimmer Biomet</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 109.18</td>
+            <td class="num up"><strong>+2.91%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.8519">
+            <td><strong>GPC</strong></td>
+            <td>Genuine Parts Company</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 125.25</td>
+            <td class="num up"><strong>+2.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.8369">
+            <td><strong>BF-B</strong></td>
+            <td>Brown–Forman</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 30.45</td>
+            <td class="num up"><strong>+2.84%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7875">
+            <td><strong>MO</strong></td>
+            <td>Altria</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 79.28</td>
+            <td class="num up"><strong>+2.79%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7753">
+            <td><strong>ACN</strong></td>
+            <td>Accenture</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 256.63</td>
+            <td class="num up"><strong>+2.78%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7721">
+            <td><strong>BMY</strong></td>
+            <td>Bristol Myers Squibb</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 64.88</td>
+            <td class="num up"><strong>+2.77%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7386">
+            <td><strong>VRTX</strong></td>
+            <td>Vertex Pharmaceuticals</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 547.34</td>
+            <td class="num up"><strong>+2.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7105">
+            <td><strong>VEEV</strong></td>
+            <td>Veeva Systems</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 274.73</td>
+            <td class="num up"><strong>+2.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7003">
+            <td><strong>SJM</strong></td>
+            <td>J.M. Smucker Company (The)</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 136.16</td>
+            <td class="num up"><strong>+2.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.6720">
+            <td><strong>CSGP</strong></td>
+            <td>CoStar Group</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 33.43</td>
+            <td class="num up"><strong>+2.67%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.5819">
+            <td><strong>EW</strong></td>
+            <td>Edwards Lifesciences</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 107.67</td>
+            <td class="num up"><strong>+2.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.5648">
+            <td><strong>INCY</strong></td>
+            <td>Incyte</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 120.37</td>
+            <td class="num up"><strong>+2.56%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.5622">
+            <td><strong>IT</strong></td>
+            <td>Gartner</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 189.74</td>
+            <td class="num up"><strong>+2.56%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/openai-tells-employees-it-must-lean-into-the-pressures-of-being-public-company.html" target="_blank">OpenAI tells employees it must ‘lean into the pressures’ of being public company</a></td>
+        </tr>
+        
+        <tr class="" data-change="2.5166">
+            <td><strong>GDDY</strong></td>
+            <td>GoDaddy</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 100.62</td>
+            <td class="num up"><strong>+2.52%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.4276">
+            <td><strong>FDS</strong></td>
+            <td>FactSet</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 332.06</td>
+            <td class="num up"><strong>+2.43%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.3811">
+            <td><strong>LLY</strong></td>
+            <td>Lilly (Eli)</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 1424.07</td>
+            <td class="num up"><strong>+2.38%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.2316">
+            <td><strong>BAX</strong></td>
+            <td>Baxter International</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 26.57</td>
+            <td class="num up"><strong>+2.23%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.2000">
+            <td><strong>DGX</strong></td>
+            <td>Quest Diagnostics</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 270.37</td>
+            <td class="num up"><strong>+2.20%</strong></td>
+            <td class="news-col"><a href="https://www.investing.com/news/stock-market-news/us-lawmakers-release-transcript-of-nvidia-ceo-huangs-tuesday-testimony-5068359" target="_blank">Jensen Huang left many questions unanswered when lawmakers queried Nvidia CEO</a></td>
+        </tr>
+        
+        <tr class="" data-change="2.1966">
+            <td><strong>CPRT</strong></td>
+            <td>Copart</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 28.38</td>
+            <td class="num up"><strong>+2.20%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.1843">
+            <td><strong>GWW</strong></td>
+            <td>W. W. Grainger</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 1480.64</td>
+            <td class="num up"><strong>+2.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.1635">
+            <td><strong>LVS</strong></td>
+            <td>Las Vegas Sands</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 36.36</td>
+            <td class="num up"><strong>+2.16%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.1622">
+            <td><strong>TKO</strong></td>
+            <td>TKO Group Holdings</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 208.37</td>
+            <td class="num up"><strong>+2.16%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.1505">
+            <td><strong>VZ</strong></td>
+            <td>Verizon</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 48.45</td>
+            <td class="num up"><strong>+2.15%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.1399">
+            <td><strong>TPL</strong></td>
+            <td>Texas Pacific Land Corporation</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 279.70</td>
+            <td class="num up"><strong>+2.14%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.0833">
+            <td><strong>EXPE</strong></td>
+            <td>Expedia Group</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 258.23</td>
+            <td class="num up"><strong>+2.08%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.0812">
+            <td><strong>VTR</strong></td>
+            <td>Ventas</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 90.74</td>
+            <td class="num up"><strong>+2.08%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.0402">
+            <td><strong>CTSH</strong></td>
+            <td>Cognizant</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 66.02</td>
+            <td class="num up"><strong>+2.04%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.0034">
+            <td><strong>ADSK</strong></td>
+            <td>Autodesk</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 241.85</td>
+            <td class="num up"><strong>+2.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.9915">
+            <td><strong>RMD</strong></td>
+            <td>ResMed</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 239.68</td>
+            <td class="num up"><strong>+1.99%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.9728">
+            <td><strong>BSX</strong></td>
+            <td>Boston Scientific</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 44.97</td>
+            <td class="num up"><strong>+1.97%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.9593">
+            <td><strong>TYL</strong></td>
+            <td>Tyler Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 426.19</td>
+            <td class="num up"><strong>+1.96%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.9561">
+            <td><strong>KHC</strong></td>
+            <td>Kraft Heinz</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 25.54</td>
+            <td class="num up"><strong>+1.96%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.9455">
+            <td><strong>FOX</strong></td>
+            <td>Fox Corporation (Class B)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 61.31</td>
+            <td class="num up"><strong>+1.95%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.9068">
+            <td><strong>PFE</strong></td>
+            <td>Pfizer</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 28.86</td>
+            <td class="num up"><strong>+1.91%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8834">
+            <td><strong>HCA</strong></td>
+            <td>HCA Healthcare</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 470.63</td>
+            <td class="num up"><strong>+1.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8768">
+            <td><strong>COR</strong></td>
+            <td>Cencora</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 358.81</td>
+            <td class="num up"><strong>+1.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8671">
+            <td><strong>STZ</strong></td>
+            <td>Constellation Brands</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 147.31</td>
+            <td class="num up"><strong>+1.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8478">
+            <td><strong>DHR</strong></td>
+            <td>Danaher Corporation</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 232.60</td>
+            <td class="num up"><strong>+1.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8472">
+            <td><strong>FOXA</strong></td>
+            <td>Fox Corporation (Class A)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 68.37</td>
+            <td class="num up"><strong>+1.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8270">
+            <td><strong>CTAS</strong></td>
+            <td>Cintas</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 222.38</td>
+            <td class="num up"><strong>+1.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8249">
+            <td><strong>AXON</strong></td>
+            <td>Axon Enterprise</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 367.14</td>
+            <td class="num up"><strong>+1.82%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.8161">
+            <td><strong>GILD</strong></td>
+            <td>Gilead Sciences</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 174.92</td>
+            <td class="num up"><strong>+1.82%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7987">
+            <td><strong>NWS</strong></td>
+            <td>News Corp (Class B)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 29.43</td>
+            <td class="num up"><strong>+1.80%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7955">
+            <td><strong>MCK</strong></td>
+            <td>McKesson</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 1073.80</td>
+            <td class="num up"><strong>+1.80%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7546">
+            <td><strong>SPGI</strong></td>
+            <td>S&amp;P Global</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 469.16</td>
+            <td class="num up"><strong>+1.75%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7446">
+            <td><strong>REGN</strong></td>
+            <td>Regeneron Pharmaceuticals</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 1018.84</td>
+            <td class="num up"><strong>+1.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7442">
+            <td><strong>BKNG</strong></td>
+            <td>Booking Holdings</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 150.50</td>
+            <td class="num up"><strong>+1.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7414">
+            <td><strong>WDAY</strong></td>
+            <td>Workday, Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 173.52</td>
+            <td class="num up"><strong>+1.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7408">
+            <td><strong>IP</strong></td>
+            <td>International Paper</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 32.73</td>
+            <td class="num up"><strong>+1.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7234">
+            <td><strong>ALL</strong></td>
+            <td>Allstate</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 267.39</td>
+            <td class="num up"><strong>+1.72%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7131">
+            <td><strong>DHI</strong></td>
+            <td>D. R. Horton</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 149.62</td>
+            <td class="num up"><strong>+1.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7086">
+            <td><strong>CI</strong></td>
+            <td>Cigna</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 273.82</td>
+            <td class="num up"><strong>+1.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7071">
+            <td><strong>STE</strong></td>
+            <td>Steris</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 260.36</td>
+            <td class="num up"><strong>+1.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7067">
+            <td><strong>IQV</strong></td>
+            <td>IQVIA</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 265.18</td>
+            <td class="num up"><strong>+1.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6882">
+            <td><strong>OKE</strong></td>
+            <td>Oneok</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 92.16</td>
+            <td class="num up"><strong>+1.69%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6789">
+            <td><strong>CASY</strong></td>
+            <td>Casey&#x27;s</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 722.52</td>
+            <td class="num up"><strong>+1.68%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6649">
+            <td><strong>ABT</strong></td>
+            <td>Abbott Laboratories</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 103.81</td>
+            <td class="num up"><strong>+1.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6646">
+            <td><strong>DVA</strong></td>
+            <td>DaVita</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 165.51</td>
+            <td class="num up"><strong>+1.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6586">
+            <td><strong>RSG</strong></td>
+            <td>Republic Services</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 251.30</td>
+            <td class="num up"><strong>+1.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6562">
+            <td><strong>GEHC</strong></td>
+            <td>GE HealthCare</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 84.09</td>
+            <td class="num up"><strong>+1.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6429">
+            <td><strong>TMO</strong></td>
+            <td>Thermo Fisher Scientific</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 705.92</td>
+            <td class="num up"><strong>+1.64%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.6397">
+            <td><strong>AMGN</strong></td>
+            <td>Amgen</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 485.35</td>
+            <td class="num up"><strong>+1.64%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5919">
+            <td><strong>MKC</strong></td>
+            <td>McCormick &amp; Company</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 49.14</td>
+            <td class="num up"><strong>+1.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5590">
+            <td><strong>REG</strong></td>
+            <td>Regency Centers</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 76.22</td>
+            <td class="num up"><strong>+1.56%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5440">
+            <td><strong>AMCR</strong></td>
+            <td>Amcor</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 45.38</td>
+            <td class="num up"><strong>+1.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5387">
+            <td><strong>ADP</strong></td>
+            <td>Automatic Data Processing</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 320.06</td>
+            <td class="num up"><strong>+1.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5341">
+            <td><strong>CDW</strong></td>
+            <td>CDW Corporation</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 183.99</td>
+            <td class="num up"><strong>+1.53%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5192">
+            <td><strong>INTU</strong></td>
+            <td>Intuit</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 276.65</td>
+            <td class="num up"><strong>+1.52%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.5074">
+            <td><strong>MCO</strong></td>
+            <td>Moody&#x27;s Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 491.57</td>
+            <td class="num up"><strong>+1.51%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/moodys-nike-investment-rating-downgrade.html" target="_blank">Moody&#x27;s downgrades Nike on prolonged turnaround, weak cash flow</a></td>
+        </tr>
+        
+        <tr class="" data-change="1.4849">
+            <td><strong>SYY</strong></td>
+            <td>Sysco</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 83.38</td>
+            <td class="num up"><strong>+1.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.4789">
+            <td><strong>JNJ</strong></td>
+            <td>Johnson &amp; Johnson</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 268.29</td>
+            <td class="num up"><strong>+1.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.4562">
+            <td><strong>ROP</strong></td>
+            <td>Roper Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 492.57</td>
+            <td class="num up"><strong>+1.46%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.4527">
+            <td><strong>A</strong></td>
+            <td>Agilent Technologies</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 184.37</td>
+            <td class="num up"><strong>+1.45%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/i-have-a-700-000-investment-account-my-adviser-wants-me-to-sell-my-mutual-funds-and-start-tax-loss-harvesting-is-that-wise-16ee8191?mod=mw_rss_topstories" target="_blank">I have a $700,000 investment account. My adviser wants me to sell my mutual funds and start tax-loss harvesting. Is that wise?</a></td>
+        </tr>
+        
+        <tr class="" data-change="1.4517">
+            <td><strong>VMRK</strong></td>
+            <td>Vivmark Residential</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 66.39</td>
+            <td class="num up"><strong>+1.45%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.4324">
+            <td><strong>NWSA</strong></td>
+            <td>News Corp (Class A)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 26.20</td>
+            <td class="num up"><strong>+1.43%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.4281">
+            <td><strong>LMT</strong></td>
+            <td>Lockheed Martin</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 627.11</td>
+            <td class="num up"><strong>+1.43%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3968">
+            <td><strong>LH</strong></td>
+            <td>Labcorp</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 381.83</td>
+            <td class="num up"><strong>+1.40%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3918">
+            <td><strong>SOLV</strong></td>
+            <td>Solventum</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 86.69</td>
+            <td class="num up"><strong>+1.39%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3874">
+            <td><strong>TTWO</strong></td>
+            <td>Take-Two Interactive</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 232.38</td>
+            <td class="num up"><strong>+1.39%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3830">
+            <td><strong>ABBV</strong></td>
+            <td>AbbVie</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 289.55</td>
+            <td class="num up"><strong>+1.38%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3775">
+            <td><strong>TRV</strong></td>
+            <td>Travelers Companies (The)</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 407.72</td>
+            <td class="num up"><strong>+1.38%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3761">
+            <td><strong>KMB</strong></td>
+            <td>Kimberly-Clark</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 109.77</td>
+            <td class="num up"><strong>+1.38%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3741">
+            <td><strong>LII</strong></td>
+            <td>Lennox International</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 368.14</td>
+            <td class="num up"><strong>+1.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3699">
+            <td><strong>DXCM</strong></td>
+            <td>Dexcom</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 72.52</td>
+            <td class="num up"><strong>+1.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3667">
+            <td><strong>PM</strong></td>
+            <td>Philip Morris International</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 190.62</td>
+            <td class="num up"><strong>+1.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3455">
+            <td><strong>WM</strong></td>
+            <td>Waste Management</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 244.42</td>
+            <td class="num up"><strong>+1.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3440">
+            <td><strong>WELL</strong></td>
+            <td>Welltower</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 254.11</td>
+            <td class="num up"><strong>+1.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3430">
+            <td><strong>FAST</strong></td>
+            <td>Fastenal</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 54.33</td>
+            <td class="num up"><strong>+1.34%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/anthropic-is-getting-fast-tracked-into-the-nasdaq-100-just-weeks-after-its-market-debut-f235a13e?mod=mw_rss_topstories" target="_blank">Anthropic is getting fast-tracked into the Nasdaq-100 just weeks after its market debut</a></td>
+        </tr>
+        
+        <tr class="" data-change="1.3401">
+            <td><strong>TSN</strong></td>
+            <td>Tyson Foods</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 63.52</td>
+            <td class="num up"><strong>+1.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3375">
+            <td><strong>UHS</strong></td>
+            <td>Universal Health Services</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 178.05</td>
+            <td class="num up"><strong>+1.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3252">
+            <td><strong>SNDK</strong></td>
+            <td>Sandisk</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 102.46</td>
+            <td class="num up"><strong>+1.33%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3038">
+            <td><strong>BRK-B</strong></td>
+            <td>Berkshire Hathaway</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 581.95</td>
+            <td class="num up"><strong>+1.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.3005">
+            <td><strong>OMC</strong></td>
+            <td>Omnicom Group</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 93.47</td>
+            <td class="num up"><strong>+1.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.2987">
+            <td><strong>HII</strong></td>
+            <td>Huntington Ingalls Industries</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 315.12</td>
+            <td class="num up"><strong>+1.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.2954">
+            <td><strong>MCD</strong></td>
+            <td>McDonald&#x27;s</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 284.64</td>
+            <td class="num up"><strong>+1.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.2679">
+            <td><strong>MRK</strong></td>
+            <td>Merck &amp; Co.</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 144.56</td>
+            <td class="num up"><strong>+1.27%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.2597">
+            <td><strong>IDXX</strong></td>
+            <td>Idexx Laboratories</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 721.02</td>
+            <td class="num up"><strong>+1.26%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.2140">
+            <td><strong>AIZ</strong></td>
+            <td>Assurant</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 315.97</td>
+            <td class="num up"><strong>+1.21%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.1880">
+            <td><strong>LYV</strong></td>
+            <td>Live Nation Entertainment</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 191.65</td>
+            <td class="num up"><strong>+1.19%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/jensen-huang-testimony-transcript-live-updates.html" target="_blank">Huang transcript shows Nvidia CEO unaware of key company details: Live updates</a></td>
+        </tr>
+        
+        <tr class="" data-change="1.1801">
+            <td><strong>CPT</strong></td>
+            <td>Camden Property Trust</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 99.46</td>
+            <td class="num up"><strong>+1.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.1724">
+            <td><strong>MDT</strong></td>
+            <td>Medtronic</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 94.06</td>
+            <td class="num up"><strong>+1.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.1599">
+            <td><strong>WYNN</strong></td>
+            <td>Wynn Resorts</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 82.85</td>
+            <td class="num up"><strong>+1.16%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.1436">
+            <td><strong>BDX</strong></td>
+            <td>Becton Dickinson</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 217.58</td>
+            <td class="num up"><strong>+1.14%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.1334">
+            <td><strong>AWK</strong></td>
+            <td>American Water Works</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 157.04</td>
+            <td class="num up"><strong>+1.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.1299">
+            <td><strong>BBY</strong></td>
+            <td>Best Buy</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 105.61</td>
+            <td class="num up"><strong>+1.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0986">
+            <td><strong>CRL</strong></td>
+            <td>Charles River Laboratories</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 363.49</td>
+            <td class="num up"><strong>+1.10%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0947">
+            <td><strong>JKHY</strong></td>
+            <td>Jack Henry &amp; Associates</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 174.54</td>
+            <td class="num up"><strong>+1.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0906">
+            <td><strong>O</strong></td>
+            <td>Realty Income</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 60.25</td>
+            <td class="num up"><strong>+1.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0881">
+            <td><strong>CINF</strong></td>
+            <td>Cincinnati Financial</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 188.60</td>
+            <td class="num up"><strong>+1.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0798">
+            <td><strong>ED</strong></td>
+            <td>Consolidated Edison</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 121.69</td>
+            <td class="num up"><strong>+1.08%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0715">
+            <td><strong>RVTY</strong></td>
+            <td>Revvity</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 157.53</td>
+            <td class="num up"><strong>+1.07%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0573">
+            <td><strong>MAS</strong></td>
+            <td>Masco</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 87.93</td>
+            <td class="num up"><strong>+1.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0565">
+            <td><strong>AJG</strong></td>
+            <td>Arthur J. Gallagher &amp; Co.</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 290.77</td>
+            <td class="num up"><strong>+1.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0457">
+            <td><strong>OTIS</strong></td>
+            <td>Otis Worldwide</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 79.24</td>
+            <td class="num up"><strong>+1.05%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0350">
+            <td><strong>KIM</strong></td>
+            <td>Kimco Realty</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 25.38</td>
+            <td class="num up"><strong>+1.04%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0233">
+            <td><strong>VICI</strong></td>
+            <td>Vici Properties</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 24.68</td>
+            <td class="num up"><strong>+1.02%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0207">
+            <td><strong>FFIV</strong></td>
+            <td>F5, Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 395.90</td>
+            <td class="num up"><strong>+1.02%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0175">
+            <td><strong>PANW</strong></td>
+            <td>Palo Alto Networks</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 466.61</td>
+            <td class="num up"><strong>+1.02%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0015">
+            <td><strong>IFF</strong></td>
+            <td>International Flavors &amp; Fragrances</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 85.72</td>
+            <td class="num up"><strong>+1.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.0004">
+            <td><strong>YUM</strong></td>
+            <td>Yum! Brands</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 168.60</td>
+            <td class="num up"><strong>+1.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9950">
+            <td><strong>FIS</strong></td>
+            <td>Fidelity National Information Services</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 26.39</td>
+            <td class="num up"><strong>+1.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9912">
+            <td><strong>ZBRA</strong></td>
+            <td>Zebra Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 332.15</td>
+            <td class="num up"><strong>+0.99%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9708">
+            <td><strong>ERIE</strong></td>
+            <td>Erie Indemnity</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 277.70</td>
+            <td class="num up"><strong>+0.97%</strong></td>
+            <td class="news-col"><a href="https://www.investing.com/news/stock-market-news/us-lawmakers-release-transcript-of-nvidia-ceo-huangs-tuesday-testimony-5068359" target="_blank">Jensen Huang left many questions unanswered when lawmakers queried Nvidia CEO</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.9673">
+            <td><strong>PSA</strong></td>
+            <td>Public Storage</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 338.20</td>
+            <td class="num up"><strong>+0.97%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/openai-tells-employees-it-must-lean-into-the-pressures-of-being-public-company.html" target="_blank">OpenAI tells employees it must ‘lean into the pressures’ of being public company</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.9618">
+            <td><strong>L</strong></td>
+            <td>Loews Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 109.17</td>
+            <td class="num up"><strong>+0.96%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9601">
+            <td><strong>EFX</strong></td>
+            <td>Equifax</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 178.77</td>
+            <td class="num up"><strong>+0.96%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9582">
+            <td><strong>ACGL</strong></td>
+            <td>Arch Capital Group</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 105.36</td>
+            <td class="num up"><strong>+0.96%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9530">
+            <td><strong>HSIC</strong></td>
+            <td>Henry Schein</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 84.75</td>
+            <td class="num up"><strong>+0.95%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9503">
+            <td><strong>LEN</strong></td>
+            <td>Lennar</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 79.67</td>
+            <td class="num up"><strong>+0.95%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9453">
+            <td><strong>TJX</strong></td>
+            <td>TJX Companies</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 138.83</td>
+            <td class="num up"><strong>+0.95%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9445">
+            <td><strong>BR</strong></td>
+            <td>Broadridge Financial Solutions</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 180.62</td>
+            <td class="num up"><strong>+0.94%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9293">
+            <td><strong>PHM</strong></td>
+            <td>PulteGroup</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 128.16</td>
+            <td class="num up"><strong>+0.93%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9172">
+            <td><strong>KO</strong></td>
+            <td>Coca-Cola Company (The)</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 95.72</td>
+            <td class="num up"><strong>+0.92%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9148">
+            <td><strong>CB</strong></td>
+            <td>Chubb Limited</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 377.29</td>
+            <td class="num up"><strong>+0.91%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9042">
+            <td><strong>HSY</strong></td>
+            <td>Hershey Company (The)</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 178.56</td>
+            <td class="num up"><strong>+0.90%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9040">
+            <td><strong>AOS</strong></td>
+            <td>A. O. Smith</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 66.97</td>
+            <td class="num up"><strong>+0.90%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.9032">
+            <td><strong>ITW</strong></td>
+            <td>Illinois Tool Works</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 288.23</td>
+            <td class="num up"><strong>+0.90%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8929">
+            <td><strong>COST</strong></td>
+            <td>Costco</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 1105.04</td>
+            <td class="num up"><strong>+0.89%</strong></td>
+            <td class="news-col"><a href="https://finance.yahoo.com/quote/COST/" target="_blank">COST to report Q1 2027 earnings on 2026-12-10 (después del cierre)</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.8892">
+            <td><strong>SPG</strong></td>
+            <td>Simon Property Group</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 232.59</td>
+            <td class="num up"><strong>+0.89%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8834">
+            <td><strong>SNA</strong></td>
+            <td>Snap-on</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 360.88</td>
+            <td class="num up"><strong>+0.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8794">
+            <td><strong>ESS</strong></td>
+            <td>Essex Property Trust</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 276.45</td>
+            <td class="num up"><strong>+0.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8685">
+            <td><strong>EBAY</strong></td>
+            <td>eBay Inc.</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 108.01</td>
+            <td class="num up"><strong>+0.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8674">
+            <td><strong>CVS</strong></td>
+            <td>CVS Health</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 86.05</td>
+            <td class="num up"><strong>+0.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8673">
+            <td><strong>AIG</strong></td>
+            <td>American International Group</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 80.25</td>
+            <td class="num up"><strong>+0.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8586">
+            <td><strong>PAYX</strong></td>
+            <td>Paychex</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 116.29</td>
+            <td class="num up"><strong>+0.86%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8479">
+            <td><strong>MRSH</strong></td>
+            <td>Marsh McLennan</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 215.28</td>
+            <td class="num up"><strong>+0.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8417">
+            <td><strong>SYK</strong></td>
+            <td>Stryker Corporation</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 316.29</td>
+            <td class="num up"><strong>+0.84%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8347">
+            <td><strong>MAA</strong></td>
+            <td>Mid-America Apartment Communities</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 118.38</td>
+            <td class="num up"><strong>+0.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8321">
+            <td><strong>ELV</strong></td>
+            <td>Elevance Health</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 388.96</td>
+            <td class="num up"><strong>+0.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8279">
+            <td><strong>PPG</strong></td>
+            <td>PPG Industries</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 125.44</td>
+            <td class="num up"><strong>+0.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8172">
+            <td><strong>J</strong></td>
+            <td>Jacobs Solutions</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 155.44</td>
+            <td class="num up"><strong>+0.82%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8139">
+            <td><strong>ROL</strong></td>
+            <td>Rollins, Inc.</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 37.16</td>
+            <td class="num up"><strong>+0.81%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8093">
+            <td><strong>UDR</strong></td>
+            <td>UDR, Inc.</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 37.37</td>
+            <td class="num up"><strong>+0.81%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7934">
+            <td><strong>MTD</strong></td>
+            <td>Mettler Toledo</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 1711.17</td>
+            <td class="num up"><strong>+0.79%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7857">
+            <td><strong>GD</strong></td>
+            <td>General Dynamics</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 377.11</td>
+            <td class="num up"><strong>+0.79%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7524">
+            <td><strong>BALL</strong></td>
+            <td>Ball Corporation</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 66.95</td>
+            <td class="num up"><strong>+0.75%</strong></td>
+            <td class="news-col"><a href="https://finnhub.io/" target="_blank">Football Manager SPAC Inc. IPO (FBLLU) set for 2026-12-04 on NASDAQ Global - status: expected</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.7417">
+            <td><strong>PODD</strong></td>
+            <td>Insulet Corporation</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 133.11</td>
+            <td class="num up"><strong>+0.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7411">
+            <td><strong>CME</strong></td>
+            <td>CME Group</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 319.43</td>
+            <td class="num up"><strong>+0.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7299">
+            <td><strong>DOC</strong></td>
+            <td>Healthpeak Properties</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 20.70</td>
+            <td class="num up"><strong>+0.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7260">
+            <td><strong>INVH</strong></td>
+            <td>Invitation Homes</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 27.75</td>
+            <td class="num up"><strong>+0.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7240">
+            <td><strong>VMC</strong></td>
+            <td>Vulcan Materials Company</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 292.15</td>
+            <td class="num up"><strong>+0.72%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7119">
+            <td><strong>FRT</strong></td>
+            <td>Federal Realty Investment Trust</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 113.18</td>
+            <td class="num up"><strong>+0.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.7009">
+            <td><strong>CAH</strong></td>
+            <td>Cardinal Health</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 270.11</td>
+            <td class="num up"><strong>+0.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6962">
+            <td><strong>CHD</strong></td>
+            <td>Church &amp; Dwight</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 114.27</td>
+            <td class="num up"><strong>+0.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6873">
+            <td><strong>MSCI</strong></td>
+            <td>MSCI</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 660.72</td>
+            <td class="num up"><strong>+0.69%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6794">
+            <td><strong>HAS</strong></td>
+            <td>Hasbro</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 112.62</td>
+            <td class="num up"><strong>+0.68%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/my-husband-secretly-sends-his-ex-wife-1-500-a-month-after-she-lost-her-job-we-have-2-4-million-saved-has-he-lied-by-omission-ede1972a?mod=mw_rss_topstories" target="_blank">My husband secretly sends his ex-wife $1,500 a month after she lost her job. We have $2.4 million saved. Has he lied by omission?</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.6709">
+            <td><strong>WTW</strong></td>
+            <td>Willis Towers Watson</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 355.61</td>
+            <td class="num up"><strong>+0.67%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6564">
+            <td><strong>DE</strong></td>
+            <td>Deere &amp; Company</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 670.16</td>
+            <td class="num up"><strong>+0.66%</strong></td>
+            <td class="news-col"><a href="https://finance.yahoo.com/quote/DG/" target="_blank">DG to report Q3 2027 earnings on 2026-12-03 (antes de la apertura)</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.6429">
+            <td><strong>CLX</strong></td>
+            <td>Clorox</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 112.71</td>
+            <td class="num up"><strong>+0.64%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6350">
+            <td><strong>ARE</strong></td>
+            <td>Alexandria Real Estate Equities</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 39.62</td>
+            <td class="num up"><strong>+0.64%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/nvidia-broadcom-micron-profit-growth.html" target="_blank">Nvidia, Micron and Broadcom are driving S&amp;P 500 profits. What could go wrong?</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.6324">
+            <td><strong>FTV</strong></td>
+            <td>Fortive</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 68.43</td>
+            <td class="num up"><strong>+0.63%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6297">
+            <td><strong>CL</strong></td>
+            <td>Colgate-Palmolive</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 99.08</td>
+            <td class="num up"><strong>+0.63%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6277">
+            <td><strong>ISRG</strong></td>
+            <td>Intuitive Surgical</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 421.63</td>
+            <td class="num up"><strong>+0.63%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6243">
+            <td><strong>DUK</strong></td>
+            <td>Duke Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 132.17</td>
+            <td class="num up"><strong>+0.62%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6210">
+            <td><strong>PNW</strong></td>
+            <td>Pinnacle West Capital</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 105.32</td>
+            <td class="num up"><strong>+0.62%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6163">
+            <td><strong>EXR</strong></td>
+            <td>Extra Space Storage</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 161.63</td>
+            <td class="num up"><strong>+0.62%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6090">
+            <td><strong>LOW</strong></td>
+            <td>Lowe&#x27;s</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 239.53</td>
+            <td class="num up"><strong>+0.61%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.6069">
+            <td><strong>CMS</strong></td>
+            <td>CMS Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 71.28</td>
+            <td class="num up"><strong>+0.61%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5897">
+            <td><strong>PKG</strong></td>
+            <td>Packaging Corporation of America</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 247.32</td>
+            <td class="num up"><strong>+0.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5883">
+            <td><strong>LHX</strong></td>
+            <td>L3Harris</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 270.15</td>
+            <td class="num up"><strong>+0.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5792">
+            <td><strong>PNR</strong></td>
+            <td>Pentair</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 71.20</td>
+            <td class="num up"><strong>+0.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5763">
+            <td><strong>XOM</strong></td>
+            <td>ExxonMobil</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 162.30</td>
+            <td class="num up"><strong>+0.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5712">
+            <td><strong>WMT</strong></td>
+            <td>Walmart</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 126.76</td>
+            <td class="num up"><strong>+0.57%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5657">
+            <td><strong>UNP</strong></td>
+            <td>Union Pacific Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 302.24</td>
+            <td class="num up"><strong>+0.57%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5603">
+            <td><strong>MMM</strong></td>
+            <td>3M</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 192.04</td>
+            <td class="num up"><strong>+0.56%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5546">
+            <td><strong>CNC</strong></td>
+            <td>Centene Corporation</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 65.27</td>
+            <td class="num up"><strong>+0.55%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5492">
+            <td><strong>SHW</strong></td>
+            <td>Sherwin-Williams</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 362.50</td>
+            <td class="num up"><strong>+0.55%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5456">
+            <td><strong>HST</strong></td>
+            <td>Host Hotels &amp; Resorts</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 25.80</td>
+            <td class="num up"><strong>+0.55%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5410">
+            <td><strong>HD</strong></td>
+            <td>Home Depot (The)</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 356.79</td>
+            <td class="num up"><strong>+0.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5400">
+            <td><strong>GIS</strong></td>
+            <td>General Mills</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 33.51</td>
+            <td class="num up"><strong>+0.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5393">
+            <td><strong>CBRE</strong></td>
+            <td>CBRE Group</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 136.08</td>
+            <td class="num up"><strong>+0.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5287">
+            <td><strong>ES</strong></td>
+            <td>Eversource Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 72.25</td>
+            <td class="num up"><strong>+0.53%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5128">
+            <td><strong>PCAR</strong></td>
+            <td>Paccar</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 113.69</td>
+            <td class="num up"><strong>+0.51%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5058">
+            <td><strong>TGT</strong></td>
+            <td>Target Corporation</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 176.84</td>
+            <td class="num up"><strong>+0.51%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/openai-revenue-target-wsj.html" target="_blank">OpenAI trails fourth-quarter revenue target by nearly 20%, WSJ reports</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.4927">
+            <td><strong>VLTO</strong></td>
+            <td>Veralto</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 120.33</td>
+            <td class="num up"><strong>+0.49%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4899">
+            <td><strong>LYB</strong></td>
+            <td>LyondellBasell</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 55.38</td>
+            <td class="num up"><strong>+0.49%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4858">
+            <td><strong>KDP</strong></td>
+            <td>Keurig Dr Pepper</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 35.16</td>
+            <td class="num up"><strong>+0.49%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4797">
+            <td><strong>AVY</strong></td>
+            <td>Avery Dennison</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 186.44</td>
+            <td class="num up"><strong>+0.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4793">
+            <td><strong>FANG</strong></td>
+            <td>Diamondback Energy</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 182.37</td>
+            <td class="num up"><strong>+0.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4730">
+            <td><strong>WAT</strong></td>
+            <td>Waters Corporation</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 486.44</td>
+            <td class="num up"><strong>+0.47%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4702">
+            <td><strong>SKYD</strong></td>
+            <td>Skydance</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 6.41</td>
+            <td class="num up"><strong>+0.47%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4487">
+            <td><strong>CPAY</strong></td>
+            <td>Corpay</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 465.63</td>
+            <td class="num up"><strong>+0.45%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4459">
+            <td><strong>FCX</strong></td>
+            <td>Freeport-McMoRan</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 54.06</td>
+            <td class="num up"><strong>+0.45%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4168">
+            <td><strong>PG</strong></td>
+            <td>Procter &amp; Gamble</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 175.88</td>
+            <td class="num up"><strong>+0.42%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.4111">
+            <td><strong>CBOE</strong></td>
+            <td>Cboe Global Markets</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 371.25</td>
+            <td class="num up"><strong>+0.41%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3915">
+            <td><strong>DVN</strong></td>
+            <td>Devon Energy</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 43.59</td>
+            <td class="num up"><strong>+0.39%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3747">
+            <td><strong>RTX</strong></td>
+            <td>RTX Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 206.26</td>
+            <td class="num up"><strong>+0.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3668">
+            <td><strong>CSCO</strong></td>
+            <td>Cisco</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 109.46</td>
+            <td class="num up"><strong>+0.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3661">
+            <td><strong>NVR</strong></td>
+            <td>NVR, Inc.</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 5667.34</td>
+            <td class="num up"><strong>+0.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3627">
+            <td><strong>ADBE</strong></td>
+            <td>Adobe Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 218.60</td>
+            <td class="num up"><strong>+0.36%</strong></td>
+            <td class="news-col"><a href="https://finance.yahoo.com/quote/ADBE/" target="_blank">ADBE to report Q4 2026 earnings on 2026-12-09 (después del cierre)</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.3624">
+            <td><strong>KMI</strong></td>
+            <td>Kinder Morgan</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 33.23</td>
+            <td class="num up"><strong>+0.36%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3540">
+            <td><strong>APA</strong></td>
+            <td>APA Corporation</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 45.36</td>
+            <td class="num up"><strong>+0.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3479">
+            <td><strong>DPZ</strong></td>
+            <td>Domino&#x27;s</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 357.70</td>
+            <td class="num up"><strong>+0.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3459">
+            <td><strong>PGR</strong></td>
+            <td>Progressive Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 229.16</td>
+            <td class="num up"><strong>+0.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3408">
+            <td><strong>DOW</strong></td>
+            <td>Dow Inc.</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 29.44</td>
+            <td class="num up"><strong>+0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3393">
+            <td><strong>WRB</strong></td>
+            <td>W. R. Berkley Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 76.89</td>
+            <td class="num up"><strong>+0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3391">
+            <td><strong>FE</strong></td>
+            <td>FirstEnergy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 47.35</td>
+            <td class="num up"><strong>+0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3361">
+            <td><strong>PLD</strong></td>
+            <td>Prologis</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 128.37</td>
+            <td class="num up"><strong>+0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3298">
+            <td><strong>ECL</strong></td>
+            <td>Ecolab</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 313.33</td>
+            <td class="num up"><strong>+0.33%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.3158">
+            <td><strong>AFL</strong></td>
+            <td>Aflac</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 123.90</td>
+            <td class="num up"><strong>+0.32%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2898">
+            <td><strong>WST</strong></td>
+            <td>West Pharmaceutical Services</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 366.83</td>
+            <td class="num up"><strong>+0.29%</strong></td>
+            <td class="news-col"><a href="https://www.investing.com/news/stock-market-news/natwest-set-to-name-exbbva-cfo-as-new-finance-chief--report-5054923" target="_blank">NatWest set to name ex-BBVA CFO as new finance chief - report</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.2851">
+            <td><strong>HAL</strong></td>
+            <td>Halliburton</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 31.66</td>
+            <td class="num up"><strong>+0.29%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2808">
+            <td><strong>DD</strong></td>
+            <td>DuPont</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 160.72</td>
+            <td class="num up"><strong>+0.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2766">
+            <td><strong>GRMN</strong></td>
+            <td>Garmin</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 290.02</td>
+            <td class="num up"><strong>+0.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2722">
+            <td><strong>EG</strong></td>
+            <td>Everest Group</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 416.28</td>
+            <td class="num up"><strong>+0.27%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2648">
+            <td><strong>EIX</strong></td>
+            <td>Edison International</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 64.37</td>
+            <td class="num up"><strong>+0.26%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2618">
+            <td><strong>EXC</strong></td>
+            <td>Exelon</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 45.96</td>
+            <td class="num up"><strong>+0.26%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2558">
+            <td><strong>PFG</strong></td>
+            <td>Principal Financial Group</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 109.73</td>
+            <td class="num up"><strong>+0.26%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2497">
+            <td><strong>XYL</strong></td>
+            <td>Xylem Inc.</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 100.37</td>
+            <td class="num up"><strong>+0.25%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2467">
+            <td><strong>HLT</strong></td>
+            <td>Hilton Worldwide</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 369.84</td>
+            <td class="num up"><strong>+0.25%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2422">
+            <td><strong>ORLY</strong></td>
+            <td>O&#x27;Reilly Automotive</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 91.07</td>
+            <td class="num up"><strong>+0.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2388">
+            <td><strong>PSX</strong></td>
+            <td>Phillips 66</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 251.83</td>
+            <td class="num up"><strong>+0.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2385">
+            <td><strong>HIG</strong></td>
+            <td>Hartford (The)</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 134.47</td>
+            <td class="num up"><strong>+0.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2337">
+            <td><strong>GL</strong></td>
+            <td>Globe Life</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 154.41</td>
+            <td class="num up"><strong>+0.23%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2298">
+            <td><strong>MSI</strong></td>
+            <td>Motorola Solutions</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 566.97</td>
+            <td class="num up"><strong>+0.23%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2238">
+            <td><strong>PPL</strong></td>
+            <td>PPL Corporation</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 35.82</td>
+            <td class="num up"><strong>+0.22%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2154">
+            <td><strong>CNP</strong></td>
+            <td>CenterPoint Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 41.88</td>
+            <td class="num up"><strong>+0.22%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2122">
+            <td><strong>LUV</strong></td>
+            <td>Southwest Airlines</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 47.23</td>
+            <td class="num up"><strong>+0.21%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2099">
+            <td><strong>NSC</strong></td>
+            <td>Norfolk Southern</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 338.91</td>
+            <td class="num up"><strong>+0.21%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.2012">
+            <td><strong>SWK</strong></td>
+            <td>Stanley Black &amp; Decker</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 109.58</td>
+            <td class="num up"><strong>+0.20%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1998">
+            <td><strong>NOC</strong></td>
+            <td>Northrop Grumman</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 586.80</td>
+            <td class="num up"><strong>+0.20%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1918">
+            <td><strong>WSM</strong></td>
+            <td>Williams-Sonoma, Inc.</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 193.32</td>
+            <td class="num up"><strong>+0.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1845">
+            <td><strong>MA</strong></td>
+            <td>Mastercard</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 668.06</td>
+            <td class="num up"><strong>+0.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1487">
+            <td><strong>V</strong></td>
+            <td>Visa Inc.</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 430.97</td>
+            <td class="num up"><strong>+0.15%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1477">
+            <td><strong>LIN</strong></td>
+            <td>Linde plc</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 528.92</td>
+            <td class="num up"><strong>+0.15%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1295">
+            <td><strong>CMG</strong></td>
+            <td>Chipotle Mexican Grill</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 38.65</td>
+            <td class="num up"><strong>+0.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1144">
+            <td><strong>MPC</strong></td>
+            <td>Marathon Petroleum</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 376.21</td>
+            <td class="num up"><strong>+0.11%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1068">
+            <td><strong>EOG</strong></td>
+            <td>EOG Resources</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 149.91</td>
+            <td class="num up"><strong>+0.11%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1053">
+            <td><strong>MDLZ</strong></td>
+            <td>Mondelez International</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 66.53</td>
+            <td class="num up"><strong>+0.11%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.1014">
+            <td><strong>PEP</strong></td>
+            <td>PepsiCo</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 138.17</td>
+            <td class="num up"><strong>+0.10%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0924">
+            <td><strong>TEL</strong></td>
+            <td>TE Connectivity</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 216.61</td>
+            <td class="num up"><strong>+0.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0616">
+            <td><strong>DIS</strong></td>
+            <td>Walt Disney Company (The)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 130.03</td>
+            <td class="num up"><strong>+0.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0582">
+            <td><strong>CF</strong></td>
+            <td>CF Industries</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 120.31</td>
+            <td class="num up"><strong>+0.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0503">
+            <td><strong>MET</strong></td>
+            <td>MetLife</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 99.53</td>
+            <td class="num up"><strong>+0.05%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0437">
+            <td><strong>T</strong></td>
+            <td>AT&amp;T</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 22.90</td>
+            <td class="num up"><strong>+0.04%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/treasury-yields-are-falling-friday-but-dont-blame-the-ugly-jobs-report-c0a06f11?mod=mw_rss_topstories" target="_blank">Treasury yields are falling Friday, but don’t blame the ugly jobs report</a></td>
+        </tr>
+        
+        <tr class="" data-change="0.0245">
+            <td><strong>SRE</strong></td>
+            <td>Sempra</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 81.83</td>
+            <td class="num up"><strong>+0.02%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0116">
+            <td><strong>D</strong></td>
+            <td>Dominion Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 69.17</td>
+            <td class="num up"><strong>+0.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0000">
+            <td><strong>NEE</strong></td>
+            <td>NextEra Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 87.44</td>
+            <td class="num up"><strong>+0.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0068">
+            <td><strong>CHRW</strong></td>
+            <td>C.H. Robinson</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 147.10</td>
+            <td class="num down"><strong>-0.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0084">
+            <td><strong>WEC</strong></td>
+            <td>WEC Energy Group</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 119.32</td>
+            <td class="num down"><strong>-0.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0094">
+            <td><strong>CVX</strong></td>
+            <td>Chevron Corporation</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 212.31</td>
+            <td class="num down"><strong>-0.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0129">
+            <td><strong>ALGN</strong></td>
+            <td>Align Technology</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 154.88</td>
+            <td class="num down"><strong>-0.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0252">
+            <td><strong>UPS</strong></td>
+            <td>United Parcel Service</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 119.10</td>
+            <td class="num down"><strong>-0.03%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0270">
+            <td><strong>NDAQ</strong></td>
+            <td>Nasdaq, Inc.</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 111.24</td>
+            <td class="num down"><strong>-0.03%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/kazakh-billionaire-and-chess-chief-hit-with-sec-fraud-charges-his-companys-nasdaq-listed-stock-is-plunging-2b8c2589?mod=mw_rss_topstories" target="_blank">Kazakh billionaire and chess chief hit with SEC fraud charges. His company’s Nasdaq-listed stock is plunging.</a></td>
+        </tr>
+        
+        <tr class="" data-change="-0.0274">
+            <td><strong>SBUX</strong></td>
+            <td>Starbucks</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 109.37</td>
+            <td class="num down"><strong>-0.03%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0509">
+            <td><strong>PTC</strong></td>
+            <td>PTC Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 196.50</td>
+            <td class="num down"><strong>-0.05%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.0962">
+            <td><strong>ICE</strong></td>
+            <td>Intercontinental Exchange</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 176.49</td>
+            <td class="num down"><strong>-0.10%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1136">
+            <td><strong>LDOS</strong></td>
+            <td>Leidos</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 140.67</td>
+            <td class="num down"><strong>-0.11%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1246">
+            <td><strong>EVRG</strong></td>
+            <td>Evergy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 88.15</td>
+            <td class="num down"><strong>-0.12%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1268">
+            <td><strong>HPQ</strong></td>
+            <td>HP Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 31.50</td>
+            <td class="num down"><strong>-0.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1309">
+            <td><strong>COP</strong></td>
+            <td>ConocoPhillips</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 137.33</td>
+            <td class="num down"><strong>-0.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1340">
+            <td><strong>PRU</strong></td>
+            <td>Prudential Financial</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 119.21</td>
+            <td class="num down"><strong>-0.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1345">
+            <td><strong>VLO</strong></td>
+            <td>Valero Energy</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 356.38</td>
+            <td class="num down"><strong>-0.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1453">
+            <td><strong>ETR</strong></td>
+            <td>Entergy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 109.97</td>
+            <td class="num down"><strong>-0.15%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1531">
+            <td><strong>TROW</strong></td>
+            <td>T. Rowe Price</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 104.38</td>
+            <td class="num down"><strong>-0.15%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1652">
+            <td><strong>TRMB</strong></td>
+            <td>Trimble Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 54.40</td>
+            <td class="num down"><strong>-0.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1845">
+            <td><strong>RDDT</strong></td>
+            <td>Reddit</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 97.39</td>
+            <td class="num down"><strong>-0.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1887">
+            <td><strong>TDG</strong></td>
+            <td>TransDigm Group</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 1216.82</td>
+            <td class="num down"><strong>-0.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1920">
+            <td><strong>ALLE</strong></td>
+            <td>Allegion</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 192.37</td>
+            <td class="num down"><strong>-0.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1939">
+            <td><strong>FDX</strong></td>
+            <td>FedEx</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 324.28</td>
+            <td class="num down"><strong>-0.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2102">
+            <td><strong>APTV</strong></td>
+            <td>Aptiv</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 37.98</td>
+            <td class="num down"><strong>-0.21%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2232">
+            <td><strong>UNH</strong></td>
+            <td>UnitedHealth Group</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 362.16</td>
+            <td class="num down"><strong>-0.22%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2282">
+            <td><strong>EQIX</strong></td>
+            <td>Equinix</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 1014.52</td>
+            <td class="num down"><strong>-0.23%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2405">
+            <td><strong>MAR</strong></td>
+            <td>Marriott International</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 423.03</td>
+            <td class="num down"><strong>-0.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2641">
+            <td><strong>RF</strong></td>
+            <td>Regions Financial Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 26.43</td>
+            <td class="num down"><strong>-0.26%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2678">
+            <td><strong>NI</strong></td>
+            <td>NiSource</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 44.69</td>
+            <td class="num down"><strong>-0.27%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2789">
+            <td><strong>HBAN</strong></td>
+            <td>Huntington Bancshares</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 14.30</td>
+            <td class="num down"><strong>-0.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2825">
+            <td><strong>AAPL</strong></td>
+            <td>Apple Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 345.87</td>
+            <td class="num down"><strong>-0.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2838">
+            <td><strong>RJF</strong></td>
+            <td>Raymond James Financial</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 161.64</td>
+            <td class="num down"><strong>-0.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2884">
+            <td><strong>META</strong></td>
+            <td>Meta Platforms</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 625.70</td>
+            <td class="num down"><strong>-0.29%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2975">
+            <td><strong>DOV</strong></td>
+            <td>Dover Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 211.12</td>
+            <td class="num down"><strong>-0.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3046">
+            <td><strong>AMP</strong></td>
+            <td>Ameriprise Financial</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 497.53</td>
+            <td class="num down"><strong>-0.30%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3051">
+            <td><strong>SWKS</strong></td>
+            <td>Skyworks Solutions</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 81.69</td>
+            <td class="num down"><strong>-0.31%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3084">
+            <td><strong>SW</strong></td>
+            <td>Smurfit Westrock</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 42.02</td>
+            <td class="num down"><strong>-0.31%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3260">
+            <td><strong>TMUS</strong></td>
+            <td>T-Mobile US</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 168.17</td>
+            <td class="num down"><strong>-0.33%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3291">
+            <td><strong>ATO</strong></td>
+            <td>Atmos Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 172.64</td>
+            <td class="num down"><strong>-0.33%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3364">
+            <td><strong>AZO</strong></td>
+            <td>AutoZone</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 3145.99</td>
+            <td class="num down"><strong>-0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3432">
+            <td><strong>SO</strong></td>
+            <td>Southern Company</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 95.82</td>
+            <td class="num down"><strong>-0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3484">
+            <td><strong>DRI</strong></td>
+            <td>Darden Restaurants</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 243.13</td>
+            <td class="num down"><strong>-0.35%</strong></td>
+            <td class="news-col"><a href="https://www.investing.com/news/stock-market-news/toll-brothers-oildri-corp-and-more-set-to-report-earnings-friday-93CH-5067872" target="_blank">Toll Brothers, Oil-Dri Corp, and more set to report earnings Friday</a></td>
+        </tr>
+        
+        <tr class="" data-change="-0.3656">
+            <td><strong>LNT</strong></td>
+            <td>Alliant Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 73.59</td>
+            <td class="num down"><strong>-0.37%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3818">
+            <td><strong>FITB</strong></td>
+            <td>Fifth Third Bancorp</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 49.58</td>
+            <td class="num down"><strong>-0.38%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3837">
+            <td><strong>CRH</strong></td>
+            <td>CRH plc</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 96.07</td>
+            <td class="num down"><strong>-0.38%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3864">
+            <td><strong>USB</strong></td>
+            <td>U.S. Bancorp</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 56.72</td>
+            <td class="num down"><strong>-0.39%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4202">
+            <td><strong>AEE</strong></td>
+            <td>Ameren</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 113.76</td>
+            <td class="num down"><strong>-0.42%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4479">
+            <td><strong>AON</strong></td>
+            <td>Aon plc</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 333.37</td>
+            <td class="num down"><strong>-0.45%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4504">
+            <td><strong>CHTR</strong></td>
+            <td>Charter Communications</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 150.29</td>
+            <td class="num down"><strong>-0.45%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4542">
+            <td><strong>TXT</strong></td>
+            <td>Textron</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 83.29</td>
+            <td class="num down"><strong>-0.45%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4629">
+            <td><strong>BRO</strong></td>
+            <td>Brown &amp; Brown</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 75.26</td>
+            <td class="num down"><strong>-0.46%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4665">
+            <td><strong>EXPD</strong></td>
+            <td>Expeditors International</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 206.97</td>
+            <td class="num down"><strong>-0.47%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4758">
+            <td><strong>AEP</strong></td>
+            <td>American Electric Power</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 129.68</td>
+            <td class="num down"><strong>-0.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4781">
+            <td><strong>PCG</strong></td>
+            <td>PG&amp;E Corporation</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 14.57</td>
+            <td class="num down"><strong>-0.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4830">
+            <td><strong>DTE</strong></td>
+            <td>DTE Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 138.06</td>
+            <td class="num down"><strong>-0.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4957">
+            <td><strong>HUM</strong></td>
+            <td>Humana</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 429.61</td>
+            <td class="num down"><strong>-0.50%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.5067">
+            <td><strong>AME</strong></td>
+            <td>Ametek</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 241.52</td>
+            <td class="num down"><strong>-0.51%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.5623">
+            <td><strong>LULU</strong></td>
+            <td>Lululemon Athletica</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 102.56</td>
+            <td class="num down"><strong>-0.56%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.5798">
+            <td><strong>WFC</strong></td>
+            <td>Wells Fargo</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 80.59</td>
+            <td class="num down"><strong>-0.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.5872">
+            <td><strong>VYLR</strong></td>
+            <td>Vylor</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 71.10</td>
+            <td class="num down"><strong>-0.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6074">
+            <td><strong>CSX</strong></td>
+            <td>CSX Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 52.36</td>
+            <td class="num down"><strong>-0.61%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6393">
+            <td><strong>STT</strong></td>
+            <td>State Street Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 163.19</td>
+            <td class="num down"><strong>-0.64%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6431">
+            <td><strong>NTRS</strong></td>
+            <td>Northern Trust</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 168.40</td>
+            <td class="num down"><strong>-0.64%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6466">
+            <td><strong>TFC</strong></td>
+            <td>Truist Financial</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 46.10</td>
+            <td class="num down"><strong>-0.65%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6564">
+            <td><strong>PYPL</strong></td>
+            <td>PayPal</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 57.51</td>
+            <td class="num down"><strong>-0.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6671">
+            <td><strong>MTB</strong></td>
+            <td>M&amp;T Bank</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 206.98</td>
+            <td class="num down"><strong>-0.67%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6782">
+            <td><strong>IR</strong></td>
+            <td>Ingersoll Rand</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 87.87</td>
+            <td class="num down"><strong>-0.68%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6906">
+            <td><strong>FERG</strong></td>
+            <td>Ferguson Enterprises</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 258.83</td>
+            <td class="num down"><strong>-0.69%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6970">
+            <td><strong>NDSN</strong></td>
+            <td>Nordson Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 336.23</td>
+            <td class="num down"><strong>-0.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7031">
+            <td><strong>PEG</strong></td>
+            <td>Public Service Enterprise Group</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 76.26</td>
+            <td class="num down"><strong>-0.70%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/openai-tells-employees-it-must-lean-into-the-pressures-of-being-public-company.html" target="_blank">OpenAI tells employees it must ‘lean into the pressures’ of being public company</a></td>
+        </tr>
+        
+        <tr class="" data-change="-0.7069">
+            <td><strong>SCHW</strong></td>
+            <td>Charles Schwab Corporation</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 89.89</td>
+            <td class="num down"><strong>-0.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7087">
+            <td><strong>CARR</strong></td>
+            <td>Carrier Global</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 56.04</td>
+            <td class="num down"><strong>-0.71%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7277">
+            <td><strong>PNC</strong></td>
+            <td>PNC Financial Services</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 212.82</td>
+            <td class="num down"><strong>-0.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7381">
+            <td><strong>DAL</strong></td>
+            <td>Delta Air Lines</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 83.38</td>
+            <td class="num down"><strong>-0.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7844">
+            <td><strong>BAC</strong></td>
+            <td>Bank of America</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 46.80</td>
+            <td class="num down"><strong>-0.78%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/11/27/norse-atlantic-bankruptcy-fuel-costs.html" target="_blank">Budget airline Norse Atlantic files for bankruptcy in Europe after failing to secure funding</a></td>
+        </tr>
+        
+        <tr class="" data-change="-0.7887">
+            <td><strong>XEL</strong></td>
+            <td>Xcel Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 81.76</td>
+            <td class="num down"><strong>-0.79%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7910">
+            <td><strong>JBHT</strong></td>
+            <td>J.B. Hunt</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 237.04</td>
+            <td class="num down"><strong>-0.79%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8000">
+            <td><strong>OXY</strong></td>
+            <td>Occidental Petroleum</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 54.56</td>
+            <td class="num down"><strong>-0.80%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8011">
+            <td><strong>GE</strong></td>
+            <td>GE Aerospace</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 336.82</td>
+            <td class="num down"><strong>-0.80%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8114">
+            <td><strong>SYF</strong></td>
+            <td>Synchrony Financial</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 66.01</td>
+            <td class="num down"><strong>-0.81%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8274">
+            <td><strong>DECK</strong></td>
+            <td>Deckers Brands</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 80.31</td>
+            <td class="num down"><strong>-0.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8607">
+            <td><strong>ROST</strong></td>
+            <td>Ross Stores</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 205.03</td>
+            <td class="num down"><strong>-0.86%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8694">
+            <td><strong>BXP</strong></td>
+            <td>BXP, Inc.</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 62.71</td>
+            <td class="num down"><strong>-0.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8757">
+            <td><strong>C</strong></td>
+            <td>Citigroup</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 116.59</td>
+            <td class="num down"><strong>-0.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9048">
+            <td><strong>IEX</strong></td>
+            <td>IDEX Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 236.56</td>
+            <td class="num down"><strong>-0.90%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9178">
+            <td><strong>MLM</strong></td>
+            <td>Martin Marietta Materials</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 555.99</td>
+            <td class="num down"><strong>-0.92%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9196">
+            <td><strong>IVZ</strong></td>
+            <td>Invesco</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 29.09</td>
+            <td class="num down"><strong>-0.92%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9441">
+            <td><strong>ABNB</strong></td>
+            <td>Airbnb</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 180.46</td>
+            <td class="num down"><strong>-0.94%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9535">
+            <td><strong>JPM</strong></td>
+            <td>JPMorgan Chase</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 317.85</td>
+            <td class="num down"><strong>-0.95%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9536">
+            <td><strong>TSCO</strong></td>
+            <td>Tractor Supply</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 37.39</td>
+            <td class="num down"><strong>-0.95%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9888">
+            <td><strong>WMB</strong></td>
+            <td>Williams Companies</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 73.10</td>
+            <td class="num down"><strong>-0.99%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9941">
+            <td><strong>PH</strong></td>
+            <td>Parker Hannifin</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 951.10</td>
+            <td class="num down"><strong>-0.99%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.0119">
+            <td><strong>BKR</strong></td>
+            <td>Baker Hughes</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 48.91</td>
+            <td class="num down"><strong>-1.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.0447">
+            <td><strong>RCL</strong></td>
+            <td>Royal Caribbean Group</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 329.62</td>
+            <td class="num down"><strong>-1.04%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.0591">
+            <td><strong>ROK</strong></td>
+            <td>Rockwell Automation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 402.62</td>
+            <td class="num down"><strong>-1.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.0671">
+            <td><strong>GPN</strong></td>
+            <td>Global Payments</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 94.57</td>
+            <td class="num down"><strong>-1.07%</strong></td>
+            <td class="news-col"><a href="https://finnhub.io/" target="_blank">Football Manager SPAC Inc. IPO (FBLLU) set for 2026-12-04 on NASDAQ Global - status: expected</a></td>
+        </tr>
+        
+        <tr class="" data-change="-1.0686">
+            <td><strong>DLR</strong></td>
+            <td>Digital Realty</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 169.42</td>
+            <td class="num down"><strong>-1.07%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.0929">
+            <td><strong>WAB</strong></td>
+            <td>Wabtec</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 298.66</td>
+            <td class="num down"><strong>-1.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1346">
+            <td><strong>RL</strong></td>
+            <td>Ralph Lauren Corporation</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 399.97</td>
+            <td class="num down"><strong>-1.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1542">
+            <td><strong>MOS</strong></td>
+            <td>Mosaic Company (The)</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 21.41</td>
+            <td class="num down"><strong>-1.15%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1660">
+            <td><strong>ALB</strong></td>
+            <td>Albemarle Corporation</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 84.76</td>
+            <td class="num down"><strong>-1.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1703">
+            <td><strong>IRM</strong></td>
+            <td>Iron Mountain</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 105.56</td>
+            <td class="num down"><strong>-1.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1714">
+            <td><strong>HWM</strong></td>
+            <td>Howmet Aerospace</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 228.64</td>
+            <td class="num down"><strong>-1.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1793">
+            <td><strong>BLK</strong></td>
+            <td>BlackRock</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 1144.70</td>
+            <td class="num down"><strong>-1.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1938">
+            <td><strong>UBER</strong></td>
+            <td>Uber</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 64.56</td>
+            <td class="num down"><strong>-1.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.2335">
+            <td><strong>CFG</strong></td>
+            <td>Citizens Financial Group</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 59.25</td>
+            <td class="num down"><strong>-1.23%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.2501">
+            <td><strong>BNY</strong></td>
+            <td>BNY Mellon</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 146.14</td>
+            <td class="num down"><strong>-1.25%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.2840">
+            <td><strong>KEY</strong></td>
+            <td>KeyCorp</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 19.22</td>
+            <td class="num down"><strong>-1.28%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/jensen-huang-testimony-transcript-live-updates.html" target="_blank">Huang transcript shows Nvidia CEO unaware of key company details: Live updates</a></td>
+        </tr>
+        
+        <tr class="" data-change="-1.2841">
+            <td><strong>AXP</strong></td>
+            <td>American Express</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 309.04</td>
+            <td class="num down"><strong>-1.28%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.2925">
+            <td><strong>CCL</strong></td>
+            <td>Carnival Corporation</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 29.02</td>
+            <td class="num down"><strong>-1.29%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.3206">
+            <td><strong>COF</strong></td>
+            <td>Capital One</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 177.09</td>
+            <td class="num down"><strong>-1.32%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.4490">
+            <td><strong>CRM</strong></td>
+            <td>Salesforce</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 180.23</td>
+            <td class="num down"><strong>-1.45%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/investingclub/2026/12/02/were-cutting-our-salesforce-price-target-after-good-but-not-perfect-guidance.html" target="_blank">We’re cutting our Salesforce price target after good, but not perfect guidance</a></td>
+        </tr>
+        
+        <tr class="" data-change="-1.4595">
+            <td><strong>TDY</strong></td>
+            <td>Teledyne Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 673.80</td>
+            <td class="num down"><strong>-1.46%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.4649">
+            <td><strong>SLB</strong></td>
+            <td>Schlumberger</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 48.43</td>
+            <td class="num down"><strong>-1.46%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.4686">
+            <td><strong>FICO</strong></td>
+            <td>Fair Isaac</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 653.46</td>
+            <td class="num down"><strong>-1.47%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.4781">
+            <td><strong>IBM</strong></td>
+            <td>IBM</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 270.61</td>
+            <td class="num down"><strong>-1.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.4867">
+            <td><strong>EMR</strong></td>
+            <td>Emerson Electric</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 166.98</td>
+            <td class="num down"><strong>-1.49%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.5105">
+            <td><strong>XYZ</strong></td>
+            <td>Block, Inc.</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 76.94</td>
+            <td class="num down"><strong>-1.51%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/11/28/dangote-refinery-oil-ipo-nigeria-africa-energy.html" target="_blank">Africa’s richest man is taking his mega-refinery public in a blockbuster IPO</a></td>
+        </tr>
+        
+        <tr class="" data-change="-1.5811">
+            <td><strong>NTAP</strong></td>
+            <td>NetApp</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 172.42</td>
+            <td class="num down"><strong>-1.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.5868">
+            <td><strong>CRWD</strong></td>
+            <td>CrowdStrike</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 267.31</td>
+            <td class="num down"><strong>-1.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.5913">
+            <td><strong>APD</strong></td>
+            <td>Air Products</td>
+            <td class="sector-col">Materials</td>
+            <td class="num">US$ 318.48</td>
+            <td class="num down"><strong>-1.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.6138">
+            <td><strong>BEN</strong></td>
+            <td>Franklin Resources</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 34.14</td>
+            <td class="num down"><strong>-1.61%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.6146">
+            <td><strong>EXE</strong></td>
+            <td>Expand Energy</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 84.70</td>
+            <td class="num down"><strong>-1.61%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.6195">
+            <td><strong>OKTA</strong></td>
+            <td>Okta, Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 228.41</td>
+            <td class="num down"><strong>-1.62%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.6222">
+            <td><strong>CAT</strong></td>
+            <td>Caterpillar Inc.</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 586.44</td>
+            <td class="num down"><strong>-1.62%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.6462">
+            <td><strong>AMZN</strong></td>
+            <td>Amazon</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 254.52</td>
+            <td class="num down"><strong>-1.65%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.7023">
+            <td><strong>WY</strong></td>
+            <td>Weyerhaeuser</td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 20.21</td>
+            <td class="num down"><strong>-1.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.7054">
+            <td><strong>ARES</strong></td>
+            <td>Ares Management</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 137.75</td>
+            <td class="num down"><strong>-1.71%</strong></td>
+            <td class="news-col"><a href="https://www.investing.com/news/stock-market-news/indias-sebi-weighs-exchange-platform-for-preipo-shares-5054322" target="_blank">India’s SEBI weighs exchange platform for pre-IPO shares</a></td>
+        </tr>
+        
+        <tr class="" data-change="-1.7489">
+            <td><strong>BG</strong></td>
+            <td>Bunge Global</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 91.01</td>
+            <td class="num down"><strong>-1.75%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.7493">
+            <td><strong>BX</strong></td>
+            <td>Blackstone Inc.</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 121.88</td>
+            <td class="num down"><strong>-1.75%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.7991">
+            <td><strong>DASH</strong></td>
+            <td>DoorDash</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 171.39</td>
+            <td class="num down"><strong>-1.80%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.7998">
+            <td><strong>ADM</strong></td>
+            <td>Archer Daniels Midland</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 66.02</td>
+            <td class="num down"><strong>-1.80%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.8083">
+            <td><strong>EL</strong></td>
+            <td>Estée Lauder Companies (The)</td>
+            <td class="sector-col">Consumer Staples</td>
+            <td class="num">US$ 114.03</td>
+            <td class="num down"><strong>-1.81%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.8265">
+            <td><strong>UAL</strong></td>
+            <td>United Airlines Holdings</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 106.96</td>
+            <td class="num down"><strong>-1.83%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.8463">
+            <td><strong>TWLO</strong></td>
+            <td>Twilio</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 188.73</td>
+            <td class="num down"><strong>-1.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.8466">
+            <td><strong>CMCSA</strong></td>
+            <td>Comcast</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 24.45</td>
+            <td class="num down"><strong>-1.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.8929">
+            <td><strong>ODFL</strong></td>
+            <td>Old Dominion</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 181.92</td>
+            <td class="num down"><strong>-1.89%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.9299">
+            <td><strong>HON</strong></td>
+            <td>Honeywell Technologies</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 232.74</td>
+            <td class="num down"><strong>-1.93%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.0493">
+            <td><strong>FISV</strong></td>
+            <td>Fiserv</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 54.01</td>
+            <td class="num down"><strong>-2.05%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.0566">
+            <td><strong>KKR</strong></td>
+            <td>KKR &amp; Co.</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 94.77</td>
+            <td class="num down"><strong>-2.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.0622">
+            <td><strong>MGM</strong></td>
+            <td>MGM Resorts</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 32.77</td>
+            <td class="num down"><strong>-2.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.0817">
+            <td><strong>GOOG</strong></td>
+            <td>Alphabet Inc. (Class C)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 281.75</td>
+            <td class="num down"><strong>-2.08%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.0942">
+            <td><strong>DDOG</strong></td>
+            <td>Datadog</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 186.54</td>
+            <td class="num down"><strong>-2.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.1181">
+            <td><strong>PLTR</strong></td>
+            <td>Palantir Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 177.92</td>
+            <td class="num down"><strong>-2.12%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.1665">
+            <td><strong>GOOGL</strong></td>
+            <td>Alphabet Inc. (Class A)</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 285.39</td>
+            <td class="num down"><strong>-2.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.1768">
+            <td><strong>BIIB</strong></td>
+            <td>Biogen</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 301.54</td>
+            <td class="num down"><strong>-2.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.2046">
+            <td><strong>MS</strong></td>
+            <td>Morgan Stanley</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 169.90</td>
+            <td class="num down"><strong>-2.20%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.2690">
+            <td><strong>JCI</strong></td>
+            <td>Johnson Controls</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 144.29</td>
+            <td class="num down"><strong>-2.27%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.3235">
+            <td><strong>FSLR</strong></td>
+            <td>First Solar</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 149.66</td>
+            <td class="num down"><strong>-2.32%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.3351">
+            <td><strong>EQT</strong></td>
+            <td>EQT Corporation</td>
+            <td class="sector-col">Energy</td>
+            <td class="num">US$ 50.19</td>
+            <td class="num down"><strong>-2.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.3400">
+            <td><strong>TT</strong></td>
+            <td>Trane Technologies</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 422.35</td>
+            <td class="num down"><strong>-2.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.3506">
+            <td><strong>BA</strong></td>
+            <td>Boeing</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 169.49</td>
+            <td class="num down"><strong>-2.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.4240">
+            <td><strong>TPR</strong></td>
+            <td>Tapestry, Inc.</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 128.29</td>
+            <td class="num down"><strong>-2.42%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.5354">
+            <td><strong>ANET</strong></td>
+            <td>Arista Networks</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 196.05</td>
+            <td class="num down"><strong>-2.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.6123">
+            <td><strong>NCLH</strong></td>
+            <td>Norwegian Cruise Line Holdings</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 18.64</td>
+            <td class="num down"><strong>-2.61%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.6532">
+            <td><strong>HUBB</strong></td>
+            <td>Hubbell Incorporated</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 442.85</td>
+            <td class="num down"><strong>-2.65%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.6749">
+            <td><strong>URI</strong></td>
+            <td>United Rentals</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 1137.73</td>
+            <td class="num down"><strong>-2.67%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.7294">
+            <td><strong>CMI</strong></td>
+            <td>Cummins</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 444.05</td>
+            <td class="num down"><strong>-2.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.7349">
+            <td><strong>IBKR</strong></td>
+            <td>Interactive Brokers</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 75.04</td>
+            <td class="num down"><strong>-2.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.7381">
+            <td><strong>GS</strong></td>
+            <td>Goldman Sachs</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 819.50</td>
+            <td class="num down"><strong>-2.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.0110">
+            <td><strong>NFLX</strong></td>
+            <td>Netflix</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 57.98</td>
+            <td class="num down"><strong>-3.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.0335">
+            <td><strong>APO</strong></td>
+            <td>Apollo Global Management</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 120.51</td>
+            <td class="num down"><strong>-3.03%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.0711">
+            <td><strong>GNRC</strong></td>
+            <td>Generac</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 227.56</td>
+            <td class="num down"><strong>-3.07%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.0740">
+            <td><strong>FDXF</strong></td>
+            <td>FedEx Freight</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 128.96</td>
+            <td class="num down"><strong>-3.07%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.1434">
+            <td><strong>ECHO</strong></td>
+            <td>EchoStar</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 90.59</td>
+            <td class="num down"><strong>-3.14%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.1744">
+            <td><strong>EME</strong></td>
+            <td>Emcor</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 669.82</td>
+            <td class="num down"><strong>-3.17%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.1880">
+            <td><strong>ILMN</strong></td>
+            <td>Illumina, Inc.</td>
+            <td class="sector-col">Health Care</td>
+            <td class="num">US$ 210.75</td>
+            <td class="num down"><strong>-3.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.3219">
+            <td><strong>TSLA</strong></td>
+            <td>Tesla, Inc.</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 410.65</td>
+            <td class="num down"><strong>-3.32%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/03/tesla-sa.html" target="_blank">Tesla Chair Robyn Denholm says company hasn&#x27;t reached merger agreement with SpaceX</a></td>
+        </tr>
+        
+        <tr class="" data-change="-3.3281">
+            <td><strong>APP</strong></td>
+            <td>AppLovin</td>
+            <td class="sector-col">Communication Services</td>
+            <td class="num">US$ 387.49</td>
+            <td class="num down"><strong>-3.33%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.3504">
+            <td><strong>APH</strong></td>
+            <td>Amphenol</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 79.33</td>
+            <td class="num down"><strong>-3.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.4111">
+            <td><strong>NRG</strong></td>
+            <td>NRG Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 99.39</td>
+            <td class="num down"><strong>-3.41%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.4924">
+            <td><strong>VST</strong></td>
+            <td>Vistra Corp.</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 129.05</td>
+            <td class="num down"><strong>-3.49%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.6629">
+            <td><strong>MSFT</strong></td>
+            <td>Microsoft</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 450.00</td>
+            <td class="num down"><strong>-3.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.6873">
+            <td><strong>NKE</strong></td>
+            <td>Nike, Inc.</td>
+            <td class="sector-col">Consumer Discretionary</td>
+            <td class="num">US$ 34.74</td>
+            <td class="num down"><strong>-3.69%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/moodys-nike-investment-rating-downgrade.html" target="_blank">Moody&#x27;s downgrades Nike on prolonged turnaround, weak cash flow</a></td>
+        </tr>
+        
+        <tr class="" data-change="-3.7162">
+            <td><strong>ETN</strong></td>
+            <td>Eaton Corporation</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 342.78</td>
+            <td class="num down"><strong>-3.72%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.7257">
+            <td><strong>KEYS</strong></td>
+            <td>Keysight Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 291.74</td>
+            <td class="num down"><strong>-3.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.7284">
+            <td><strong>HPE</strong></td>
+            <td>Hewlett Packard Enterprise</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 46.22</td>
+            <td class="num down"><strong>-3.73%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.7382">
+            <td><strong>PWR</strong></td>
+            <td>Quanta Services</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 654.85</td>
+            <td class="num down"><strong>-3.74%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-3.7493">
+            <td><strong>NOW</strong></td>
+            <td>ServiceNow</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 84.46</td>
+            <td class="num down"><strong>-3.75%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.1768">
+            <td><strong>QCOM</strong></td>
+            <td>Qualcomm</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 161.97</td>
+            <td class="num down"><strong>-4.18%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.2222">
+            <td><strong>TXN</strong></td>
+            <td>Texas Instruments</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 282.19</td>
+            <td class="num down"><strong>-4.22%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.2369">
+            <td><strong>WDC</strong></td>
+            <td>Western Digital</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 315.64</td>
+            <td class="num down"><strong>-4.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.2610">
+            <td><strong>HONA</strong></td>
+            <td>Honeywell Aerospace</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 164.92</td>
+            <td class="num down"><strong>-4.26%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.3182">
+            <td><strong>ADI</strong></td>
+            <td>Analog Devices</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 350.09</td>
+            <td class="num down"><strong>-4.32%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.4350">
+            <td><strong>CDNS</strong></td>
+            <td>Cadence Design Systems</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 292.62</td>
+            <td class="num down"><strong>-4.44%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.4698">
+            <td><strong>MU</strong></td>
+            <td>Micron Technology</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 727.08</td>
+            <td class="num down"><strong>-4.47%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/nvidia-broadcom-micron-profit-growth.html" target="_blank">Nvidia, Micron and Broadcom are driving S&amp;P 500 profits. What could go wrong?</a></td>
+        </tr>
+        
+        <tr class="" data-change="-4.5780">
+            <td><strong>SNPS</strong></td>
+            <td>Synopsys</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 406.45</td>
+            <td class="num down"><strong>-4.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.6828">
+            <td><strong>JBL</strong></td>
+            <td>Jabil</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 245.68</td>
+            <td class="num down"><strong>-4.68%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.1113">
+            <td><strong>Q</strong></td>
+            <td>Qnity Electronics</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 115.47</td>
+            <td class="num down"><strong>-5.11%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/nvidias-stock-slides-as-report-says-the-company-may-miss-its-10-q-filing-deadline-2075860f?mod=mw_rss_topstories" target="_blank">Nvidia’s stock slides as report says the company may miss its 10-Q filing deadline</a></td>
+        </tr>
+        
+        <tr class="" data-change="-5.1369">
+            <td><strong>BE</strong></td>
+            <td>Bloom Energy</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 215.51</td>
+            <td class="num down"><strong>-5.14%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/stock-market-next-week-outlook-for-dec-7-11-2026.html" target="_blank">Next week&#x27;s Fed meeting, inflation data could be the year&#x27;s last major catalysts. Here&#x27;s what&#x27;s ahead</a></td>
+        </tr>
+        
+        <tr class="" data-change="-5.2454">
+            <td><strong>CIEN</strong></td>
+            <td>Ciena</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 278.01</td>
+            <td class="num down"><strong>-5.25%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.3971">
+            <td><strong>FIX</strong></td>
+            <td>Comfort Systems USA</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 1183.17</td>
+            <td class="num down"><strong>-5.40%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.3992">
+            <td><strong>SMCI</strong></td>
+            <td>Supermicro</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 24.53</td>
+            <td class="num down"><strong>-5.40%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.5851">
+            <td><strong>DELL</strong></td>
+            <td>Dell Technologies</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 355.17</td>
+            <td class="num down"><strong>-5.59%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.5998">
+            <td><strong>KLAC</strong></td>
+            <td>KLA Corporation</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 145.65</td>
+            <td class="num down"><strong>-5.60%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.6006">
+            <td><strong>GLW</strong></td>
+            <td>Corning Inc.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 112.93</td>
+            <td class="num down"><strong>-5.60%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.6557">
+            <td><strong>HOOD</strong></td>
+            <td>Robinhood Markets</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 69.06</td>
+            <td class="num down"><strong>-5.66%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.6754">
+            <td><strong>LITE</strong></td>
+            <td>Lumentum</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 577.87</td>
+            <td class="num down"><strong>-5.68%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.7911">
+            <td><strong>P</strong></td>
+            <td>Everpure</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 112.41</td>
+            <td class="num down"><strong>-5.79%</strong></td>
+            <td class="news-col"><a href="https://www.marketwatch.com/story/the-s-p-500-is-shaking-up-its-ranks-adding-these-stocks-from-the-energy-and-healthcare-sectors-70dc83f4?mod=mw_rss_topstories" target="_blank">The S&amp;P 500 is shaking up its ranks, adding these stocks from the energy and healthcare sectors</a></td>
+        </tr>
+        
+        <tr class="" data-change="-5.8634">
+            <td><strong>CEG</strong></td>
+            <td>Constellation Energy</td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 248.05</td>
+            <td class="num down"><strong>-5.86%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-5.9089">
+            <td><strong>MRVL</strong></td>
+            <td>Marvell Technology</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 151.91</td>
+            <td class="num down"><strong>-5.91%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.2230">
+            <td><strong>COIN</strong></td>
+            <td>Coinbase</td>
+            <td class="sector-col">Financials</td>
+            <td class="num">US$ 91.32</td>
+            <td class="num down"><strong>-6.22%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.3524">
+            <td><strong>NXPI</strong></td>
+            <td>NXP Semiconductors</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 268.60</td>
+            <td class="num down"><strong>-6.35%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.4931">
+            <td><strong>MCHP</strong></td>
+            <td>Microchip Technology</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 62.50</td>
+            <td class="num down"><strong>-6.49%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.5334">
+            <td><strong>AMAT</strong></td>
+            <td>Applied Materials</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 321.60</td>
+            <td class="num down"><strong>-6.53%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.6307">
+            <td><strong>STX</strong></td>
+            <td>Seagate Technology</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 543.12</td>
+            <td class="num down"><strong>-6.63%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.6818">
+            <td><strong>GEV</strong></td>
+            <td>GE Vernova</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 785.17</td>
+            <td class="num down"><strong>-6.68%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.8113">
+            <td><strong>VRT</strong></td>
+            <td>Vertiv</td>
+            <td class="sector-col">Industrials</td>
+            <td class="num">US$ 191.54</td>
+            <td class="num down"><strong>-6.81%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-6.8455">
+            <td><strong>LRCX</strong></td>
+            <td>Lam Research</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 196.50</td>
+            <td class="num down"><strong>-6.85%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-7.2117">
+            <td><strong>ON</strong></td>
+            <td>ON Semiconductor</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 66.39</td>
+            <td class="num down"><strong>-7.21%</strong></td>
+            <td class="news-col"><a href="https://finance.yahoo.com/quote/AVGO/" target="_blank">AVGO to report Q4 2026 earnings on 2026-12-09 (después del cierre)</a></td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-7.2154">
+            <td><strong>INTC</strong></td>
+            <td>Intel</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 58.51</td>
+            <td class="num down"><strong>-7.22%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/jensen-huang-nvidia-testimony-congress-intelligence.html" target="_blank">Jensen Huang to testify at closed-door House Intelligence hearing Dec. 10, committee says</a></td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-7.5788">
+            <td><strong>TER</strong></td>
+            <td>Teradyne</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 235.60</td>
+            <td class="num down"><strong>-7.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-7.6865">
+            <td><strong>FLEX</strong></td>
+            <td>Flex Ltd.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 73.98</td>
+            <td class="num down"><strong>-7.69%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-7.8103">
+            <td><strong>NVDA</strong></td>
+            <td>Nvidia</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 138.81</td>
+            <td class="num down"><strong>-7.81%</strong></td>
+            <td class="news-col"><a href="https://www.investing.com/news/stock-market-news/takeaways-from-nvidia-ceo-huangs-us-house-testimony-5068485" target="_blank">Takeaways from Nvidia CEO Huang’s US House testimony</a></td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-7.8179">
+            <td><strong>AVGO</strong></td>
+            <td>Broadcom</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 317.18</td>
+            <td class="num down"><strong>-7.82%</strong></td>
+            <td class="news-col"><a href="https://www.cnbc.com/2026/12/04/nvidia-broadcom-micron-profit-growth.html" target="_blank">Nvidia, Micron and Broadcom are driving S&amp;P 500 profits. What could go wrong?</a></td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-8.0113">
+            <td><strong>AMD</strong></td>
+            <td>Advanced Micro Devices</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 451.14</td>
+            <td class="num down"><strong>-8.01%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-8.1168">
+            <td><strong>MPWR</strong></td>
+            <td>Monolithic Power Systems</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 1339.74</td>
+            <td class="num down"><strong>-8.12%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-9.4438">
+            <td><strong>ORCL</strong></td>
+            <td>Oracle Corporation</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 97.52</td>
+            <td class="num down"><strong>-9.44%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="row-highlight" data-change="-9.5319">
+            <td><strong>COHR</strong></td>
+            <td>Coherent Corp.</td>
+            <td class="sector-col">Information Technology</td>
+            <td class="num">US$ 244.30</td>
+            <td class="num down"><strong>-9.53%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function filtrar() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const mode = document.getElementById('filterMode').value;
+  const rows = document.querySelectorAll('#stocksTable tbody tr');
+  rows.forEach(row => {
+    const text = row.innerText.toLowerCase();
+    const chg = parseFloat(row.getAttribute('data-change'));
+    let matchMode = true;
+    if (mode === 'up') matchMode = chg > 0;
+    else if (mode === 'down') matchMode = chg < 0;
+    else if (mode === 'ext') matchMode = Math.abs(chg) >= 6.0;
+    row.style.display = (text.includes(q) && matchMode) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>
