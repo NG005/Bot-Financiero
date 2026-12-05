@@ -1,10 +1,12 @@
 import datetime
 import html
+import io
 import logging
 import os
 import re
 import sqlite3
 import pandas as pd
+import requests
 import yfinance as yf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -15,9 +17,12 @@ THRESHOLD_PCT = 6.0  # Umbral +-6%
 
 
 def obtener_tickers_sp500() -> list[dict]:
-    """Obtiene la lista actualizada de empresas del S&P 500 desde Wikipedia."""
+    """Obtiene la lista actualizada de empresas del S&P 500 desde Wikipedia con User-Agent."""
     url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-    tablas = pd.read_html(url)
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; RadarFinanciero/1.0)"}
+    resp = requests.get(url, headers=headers, timeout=20)
+    resp.raise_for_status()
+    tablas = pd.read_html(io.StringIO(resp.text))
     df = tablas[0]
     empresas = []
     for _, row in df.iterrows():
@@ -28,7 +33,6 @@ def obtener_tickers_sp500() -> list[dict]:
             "sector": str(row["GICS Sector"]).strip(),
         })
     return empresas
-
 
 def obtener_noticias_recientes(dias: int = 7) -> list[dict]:
     """Lee las últimas noticias guardadas en noticias_vistas.db para cruzarlas con movimientos."""
