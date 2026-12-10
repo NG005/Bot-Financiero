@@ -15,8 +15,53 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(
 
 DB_PATH = "noticias_vistas.db"
 OUTPUT_HTML = "index.html"
-THRESHOLD_PCT = 6.0  # Umbral +-6%
+THRESHOLD_SP500 = 6.0  # Umbral +-6% para S&P 500
+THRESHOLD_ARG = 5.0    # Umbral +-5% para ADRs y Merval
 DIAS_HISTORICO = 30
+
+# Listado curado de ADRs argentinos en Wall Street (USD) y Panel Líder Merval (ARS)
+ACCIONES_ARGENTINA = [
+    # ADRs en Wall Street (USD)
+    {"ticker": "GGAL", "nombre": "Grupo Financiero Galicia (ADR)", "mercado": "ADR (USD)", "sector": "Bancos"},
+    {"ticker": "BMA", "nombre": "Banco Macro (ADR)", "mercado": "ADR (USD)", "sector": "Bancos"},
+    {"ticker": "BBAR", "nombre": "BBVA Argentina (ADR)", "mercado": "ADR (USD)", "sector": "Bancos"},
+    {"ticker": "SUPV", "nombre": "Grupo Supervielle (ADR)", "mercado": "ADR (USD)", "sector": "Bancos"},
+    {"ticker": "YPF", "nombre": "YPF S.A. (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
+    {"ticker": "VIST", "nombre": "Vista Energy (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
+    {"ticker": "PAM", "nombre": "Pampa Energía (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
+    {"ticker": "CEPU", "nombre": "Central Puerto (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
+    {"ticker": "TGS", "nombre": "Transportadora de Gas del Sur (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
+    {"ticker": "EDN", "nombre": "Edenor (ADR)", "mercado": "ADR (USD)", "sector": "Utilities"},
+    {"ticker": "MELI", "nombre": "MercadoLibre", "mercado": "ADR (USD)", "sector": "Tech & E-Commerce"},
+    {"ticker": "GLOB", "nombre": "Globant", "mercado": "ADR (USD)", "sector": "Tech & Software"},
+    {"ticker": "LOMA", "nombre": "Loma Negra (ADR)", "mercado": "ADR (USD)", "sector": "Materiales"},
+    {"ticker": "CRESY", "nombre": "Cresud (ADR)", "mercado": "ADR (USD)", "sector": "Agro & Real Estate"},
+    {"ticker": "IRS", "nombre": "IRSA (ADR)", "mercado": "ADR (USD)", "sector": "Real Estate"},
+    {"ticker": "TEO", "nombre": "Telecom Argentina (ADR)", "mercado": "ADR (USD)", "sector": "Telecom"},
+    {"ticker": "BIOX", "nombre": "Bioceres Crop Solutions", "mercado": "ADR (USD)", "sector": "AgroTech"},
+    # Panel Líder BYMA / Merval (ARS)
+    {"ticker": "GGAL.BA", "nombre": "Grupo Financiero Galicia", "mercado": "Merval (ARS)", "sector": "Bancos"},
+    {"ticker": "BMA.BA", "nombre": "Banco Macro", "mercado": "Merval (ARS)", "sector": "Bancos"},
+    {"ticker": "BBAR.BA", "nombre": "BBVA Argentina", "mercado": "Merval (ARS)", "sector": "Bancos"},
+    {"ticker": "SUPV.BA", "nombre": "Grupo Supervielle", "mercado": "Merval (ARS)", "sector": "Bancos"},
+    {"ticker": "VALO.BA", "nombre": "Grupo Financiero Valores", "mercado": "Merval (ARS)", "sector": "Financiero"},
+    {"ticker": "BYMA.BA", "nombre": "Bolsas y Mercados Argentinos", "mercado": "Merval (ARS)", "sector": "Financiero"},
+    {"ticker": "YPFD.BA", "nombre": "YPF S.A.", "mercado": "Merval (ARS)", "sector": "Energía"},
+    {"ticker": "PAMP.BA", "nombre": "Pampa Energía", "mercado": "Merval (ARS)", "sector": "Energía"},
+    {"ticker": "CEPU.BA", "nombre": "Central Puerto", "mercado": "Merval (ARS)", "sector": "Energía"},
+    {"ticker": "TGSU2.BA", "nombre": "Transportadora de Gas del Sur", "mercado": "Merval (ARS)", "sector": "Energía"},
+    {"ticker": "TGNO4.BA", "nombre": "Transportadora de Gas del Norte", "mercado": "Merval (ARS)", "sector": "Energía"},
+    {"ticker": "EDN.BA", "nombre": "Edenor", "mercado": "Merval (ARS)", "sector": "Utilities"},
+    {"ticker": "TRAN.BA", "nombre": "Transener", "mercado": "Merval (ARS)", "sector": "Utilities"},
+    {"ticker": "ALUA.BA", "nombre": "Aluar Aluminio Argentino", "mercado": "Merval (ARS)", "sector": "Materiales"},
+    {"ticker": "TXAR.BA", "nombre": "Ternium Argentina", "mercado": "Merval (ARS)", "sector": "Materiales"},
+    {"ticker": "LOMA.BA", "nombre": "Loma Negra", "mercado": "Merval (ARS)", "sector": "Materiales"},
+    {"ticker": "COME.BA", "nombre": "Sociedad Comercial del Plata", "mercado": "Merval (ARS)", "sector": "Holding"},
+    {"ticker": "CRES.BA", "nombre": "Cresud", "mercado": "Merval (ARS)", "sector": "Agro & Real Estate"},
+    {"ticker": "IRSA.BA", "nombre": "IRSA", "mercado": "Merval (ARS)", "sector": "Real Estate"},
+    {"ticker": "TECO2.BA", "nombre": "Telecom Argentina", "mercado": "Merval (ARS)", "sector": "Telecom"},
+    {"ticker": "MIRG.BA", "nombre": "Mirgor", "mercado": "Merval (ARS)", "sector": "Industria & Tech"},
+]
 
 
 def inicializar_db_historico():
@@ -78,7 +123,7 @@ def obtener_noticias_recientes() -> list[dict]:
 
 def limpiar_nombre_empresa(nombre: str) -> str:
     """Quita sufijos societarios para buscar coincidencias limpias de empresa."""
-    sufijos = r"\b(Inc|Corp|Corporation|Company|Co|Ltd|PLC|Holdings|Group|Technologies|Systems|International|Class [ABC])\.?\b"
+    sufijos = r"\b(Inc|Corp|Corporation|Company|Co|Ltd|PLC|Holdings|Group|Technologies|Systems|International|Class [ABC]|ADR|S\.A\.)\.?\b"
     limpio = re.sub(sufijos, "", nombre, flags=re.IGNORECASE)
     limpio = re.sub(r"[,.()]", "", limpio).strip()
     return re.sub(r"\s+", " ", limpio)
@@ -86,7 +131,8 @@ def limpiar_nombre_empresa(nombre: str) -> str:
 
 def buscar_noticia_en_db(ticker: str, nombre: str, noticias: list[dict]) -> dict | None:
     """Busca coincidencia estricta por ticker (palabra completa) o nombre de empresa."""
-    patron_ticker = re.compile(rf"\b{re.escape(ticker)}\b")
+    ticker_base = ticker.replace(".BA", "")
+    patron_ticker = re.compile(rf"\b{re.escape(ticker_base)}\b")
     nombre_limpio = limpiar_nombre_empresa(nombre)
     patron_nombre = (
         re.compile(rf"\b{re.escape(nombre_limpio)}\b", re.IGNORECASE)
@@ -103,17 +149,23 @@ def buscar_noticia_en_db(ticker: str, nombre: str, noticias: list[dict]) -> dict
     return None
 
 
-def buscar_noticia_google_rss(ticker: str, nombre: str) -> dict | None:
-    """Consulta el RSS público de Google News solo para explicar movimientos >= +-6%."""
+def buscar_noticia_google_rss(ticker: str, nombre: str, idioma: str = "en") -> dict | None:
+    """Consulta el RSS público de Google News para explicar movimientos fuertes."""
     nombre_corto = limpiar_nombre_empresa(nombre)
-    query = f'("{ticker}" OR "{nombre_corto}") stock when:2d'
-    url = f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&hl=en-US&gl=US&ceid=US:en"
+    ticker_limpio = ticker.replace(".BA", "")
+    if idioma == "es":
+        query = f'("{nombre_corto}" OR "{ticker_limpio}") (acción OR acciones OR bolsa OR Merval OR ADR) when:3d'
+        url = f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&hl=es-419&gl=AR&ceid=AR:es-419"
+        medios_top = ("ambito", "cronista", "infobae", "bloomberg", "reuters", "iprofesional", "perfil", "lanacion")
+    else:
+        query = f'("{ticker_limpio}" OR "{nombre_corto}") stock when:2d'
+        url = f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&hl=en-US&gl=US&ceid=US:en"
+        medios_top = ("yahoo", "cnbc", "reuters", "bloomberg", "marketwatch", "barron", "wsj", "seeking alpha")
+
     try:
         feed = feedparser.parse(url)
         if not feed.entries:
             return None
-        # Priorizar medios financieros conocidos si aparecen en los primeros 5 resultados
-        medios_top = ("yahoo", "cnbc", "reuters", "bloomberg", "marketwatch", "barron", "wsj", "seeking alpha")
         elegida = feed.entries[0]
         for entry in feed.entries[:5]:
             titulo_low = entry.title.lower()
@@ -158,7 +210,6 @@ def guardar_historico_y_calcular_rankings(
         registros,
     )
 
-    # Purga registros viejos (> 45 días de ruedas)
     cur.execute("""
         DELETE FROM historico_diario
         WHERE fecha NOT IN (
@@ -167,7 +218,6 @@ def guardar_historico_y_calcular_rankings(
     """)
     conn.commit()
 
-    # Obtener últimas N ruedas disponibles (hasta DIAS_HISTORICO)
     cur.execute(
         "SELECT DISTINCT fecha FROM historico_diario ORDER BY fecha DESC LIMIT ?",
         (DIAS_HISTORICO,),
@@ -181,7 +231,6 @@ def guardar_historico_y_calcular_rankings(
 
     placeholders = ",".join("?" for _ in fechas)
 
-    # Conteo de ruedas con |var_pct| >= 6% en el período (reincidencia volátil)
     cur.execute(
         f"""
         SELECT ticker, COUNT(*) as veces
@@ -189,11 +238,10 @@ def guardar_historico_y_calcular_rankings(
         WHERE fecha IN ({placeholders}) AND ABS(var_pct) >= ?
         GROUP BY ticker
         """,
-        (*fechas, THRESHOLD_PCT),
+        (*fechas, THRESHOLD_SP500),
     )
     volatilidad_map = {row[0]: row[1] for row in cur.fetchall()}
 
-    # Ranking acumulado de alpha y retorno compuesto aproximado
     cur.execute(
         f"""
         SELECT
@@ -229,6 +277,74 @@ def guardar_historico_y_calcular_rankings(
     return volatilidad_map, overperformers, underperformers
 
 
+def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict], float, float, str]:
+    """Descarga cotizaciones diarias de ADRs argentinos + Panel Merval + ^MERV."""
+    tickers_arg = [a["ticker"] for a in ACCIONES_ARGENTINA]
+    meta_arg = {a["ticker"]: a for a in ACCIONES_ARGENTINA}
+    logging.info(f"Descargando cotizaciones de {len(tickers_arg)} activos argentinos + ^MERV...")
+
+    data = yf.download(
+        tickers_arg + ["^MERV"],
+        period="5d",
+        interval="1d",
+        group_by="ticker",
+        progress=False,
+        threads=True,
+    )
+
+    cierre_merv = 0.0
+    var_merv = 0.0
+    fecha_merv = ""
+    try:
+        df_merv = data["^MERV"].dropna(subset=["Close"])
+        if len(df_merv) >= 2:
+            cierre_merv = float(df_merv["Close"].iloc[-1])
+            prev_merv = float(df_merv["Close"].iloc[-2])
+            var_merv = ((cierre_merv - prev_merv) / prev_merv) * 100.0
+            fecha_merv = df_merv.index[-1].strftime("%Y-%m-%d")
+    except Exception as e:
+        logging.warning(f"No se pudo calcular ^MERV: {e}")
+
+    resultados_arg = []
+    for t in tickers_arg:
+        try:
+            df_t = data[t].dropna(subset=["Close"])
+            if len(df_t) < 2:
+                continue
+            cierre_actual = float(df_t["Close"].iloc[-1])
+            cierre_previo = float(df_t["Close"].iloc[-2])
+            if cierre_previo == 0:
+                continue
+            var_pct = ((cierre_actual - cierre_previo) / cierre_previo) * 100.0
+            if not fecha_merv:
+                fecha_merv = df_t.index[-1].strftime("%Y-%m-%d")
+
+            info = meta_arg[t]
+            noticia = buscar_noticia_en_db(t, info["nombre"], noticias_db)
+            if abs(var_pct) >= THRESHOLD_ARG and not noticia:
+                noticia = buscar_noticia_google_rss(t, info["nombre"], idioma="es")
+
+            resultados_arg.append({
+                "ticker": t,
+                "nombre": info["nombre"],
+                "mercado": info["mercado"],
+                "sector": info["sector"],
+                "moneda": "ARS $" if t.endswith(".BA") else "US$",
+                "cierre": cierre_actual,
+                "var_pct": var_pct,
+                "noticia": noticia,
+            })
+        except Exception:
+            continue
+
+    resultados_arg.sort(key=lambda x: x["var_pct"], reverse=True)
+    movers_arg = [r for r in resultados_arg if abs(r["var_pct"]) >= THRESHOLD_ARG]
+    movers_arg.sort(key=lambda x: abs(x["var_pct"]), reverse=True)
+
+    logging.info(f"Argentina | Procesados: {len(resultados_arg)} | Movers >= +-5%: {len(movers_arg)}")
+    return resultados_arg, movers_arg, cierre_merv, var_merv, fecha_merv
+
+
 def generar_dashboard():
     inicializar_db_historico()
     logging.info("Descargando listado del S&P 500...")
@@ -242,7 +358,6 @@ def generar_dashboard():
         tickers_descarga, period="5d", interval="1d", group_by="ticker", progress=False, threads=True
     )
 
-    # Calcular variación del índice S&P 500 (^GSPC)
     cierre_sp500 = 0.0
     var_sp500 = 0.0
     fecha_rueda = ""
@@ -274,10 +389,8 @@ def generar_dashboard():
 
             info = meta_por_ticker[t]
             noticia = buscar_noticia_en_db(t, info["nombre"], noticias)
-
-            # Si varió +-6% o más y no había noticia en DB, buscar explicación puntual en Google News RSS
-            if abs(var_pct) >= THRESHOLD_PCT and not noticia:
-                noticia = buscar_noticia_google_rss(t, info["nombre"])
+            if abs(var_pct) >= THRESHOLD_SP500 and not noticia:
+                noticia = buscar_noticia_google_rss(t, info["nombre"], idioma="en")
 
             resultados.append({
                 "ticker": t,
@@ -299,8 +412,11 @@ def generar_dashboard():
         r["volatil_veces"] = volatilidad_map.get(r["ticker"], 0)
 
     resultados.sort(key=lambda x: x["var_pct"], reverse=True)
-    movers_6 = [r for r in resultados if abs(r["var_pct"]) >= THRESHOLD_PCT]
+    movers_6 = [r for r in resultados if abs(r["var_pct"]) >= THRESHOLD_SP500]
     movers_6.sort(key=lambda x: abs(x["var_pct"]), reverse=True)
+
+    # Procesar mercado argentino
+    resultados_arg, movers_arg, cierre_merv, var_merv, fecha_merv = procesar_argentina(noticias)
 
     logging.info(
         f"S&P 500: {var_sp500:+.2f}% | Procesadas: {len(resultados)} | Movers >= +-6%: {len(movers_6)}"
@@ -314,6 +430,11 @@ def generar_dashboard():
         overperformers,
         underperformers,
         meta_por_ticker,
+        resultados_arg,
+        movers_arg,
+        cierre_merv,
+        var_merv,
+        fecha_merv,
     )
 
 
@@ -326,12 +447,20 @@ def renderizar_html(
     overperformers: list[dict],
     underperformers: list[dict],
     meta_por_ticker: dict,
+    todos_arg: list[dict],
+    movers_arg: list[dict],
+    cierre_merv: float,
+    var_merv: float,
+    fecha_merv: str,
 ):
-    ahora_ar = (datetime.datetime.utcnow() - datetime.timedelta(hours=3)).strftime("%d/%m/%Y %H:%M ART")
+    ahora_ar = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime("%d/%m/%Y %H:%M ART")
     sp_clase = "up" if var_sp500 >= 0 else "down"
     sp_signo = "+" if var_sp500 >= 0 else ""
 
-    # Tarjetas destacadas (+- 6% o más)
+    merv_clase = "up" if var_merv >= 0 else "down"
+    merv_signo = "+" if var_merv >= 0 else ""
+
+    # --- SECCIÓN S&P 500 ---
     if movers_6:
         cards_html = ""
         for item in movers_6:
@@ -365,7 +494,6 @@ def renderizar_html(
     else:
         cards_html = '<div class="empty-box">Ninguna acción del S&P 500 varió ±6% o más en la última rueda.</div>'
 
-    # Filas de Over / Under Performers
     def render_ranking_rows(lista: list[dict]) -> str:
         html_rows = ""
         for idx, r in enumerate(lista, 1):
@@ -387,14 +515,13 @@ def renderizar_html(
     over_html = render_ranking_rows(overperformers)
     under_html = render_ranking_rows(underperformers)
 
-    # Filas de tabla completa
     filas_html = ""
     for item in todos:
         es_suba = item["var_pct"] >= 0
         clase = "up" if es_suba else "down"
         alpha_clase = "up" if item["alpha"] >= 0 else "down"
         signo = "+" if es_suba else ""
-        destacada = "row-highlight" if abs(item["var_pct"]) >= THRESHOLD_PCT else ""
+        destacada = "row-highlight" if abs(item["var_pct"]) >= THRESHOLD_SP500 else ""
         vol_tag = (
             f' <span class="vol-mini" title="Volátil ({item["volatil_veces"]}x)">⚡{item["volatil_veces"]}x</span>'
             if item["volatil_veces"] >= 2
@@ -418,12 +545,67 @@ def renderizar_html(
         </tr>
         """
 
+    # --- SECCIÓN ARGENTINA (ADRs & MERVAL) ---
+    if movers_arg:
+        cards_arg_html = ""
+        for item in movers_arg:
+            es_suba = item["var_pct"] >= 0
+            clase = "up" if es_suba else "down"
+            signo = "+" if es_suba else ""
+            mkt_badge = f'<span class="mkt-badge">{html.escape(item["mercado"])}</span>'
+            noticia_html = ""
+            if item["noticia"]:
+                tit = html.escape(item["noticia"]["titulo"])
+                url = html.escape(item["noticia"]["url"])
+                noticia_html = f'<a class="news-pill" href="{url}" target="_blank">📰 {tit}</a>'
+            cards_arg_html += f"""
+            <div class="alert-card {clase}">
+                <div class="card-top">
+                    <div>
+                        <span class="ticker">{html.escape(item['ticker'])}</span>
+                        {mkt_badge}
+                    </div>
+                    <span class="pct {clase}">{signo}{item['var_pct']:.2f}%</span>
+                </div>
+                <div class="company">{html.escape(item['nombre'])}</div>
+                <div class="meta">Cierre: {item['moneda']} {item['cierre']:,.2f} · {html.escape(item['sector'])}</div>
+                {noticia_html}
+            </div>
+            """
+    else:
+        cards_arg_html = '<div class="empty-box">Ningún ADR ni acción líder del Merval varió ±5% o más en la última rueda.</div>'
+
+    filas_arg_html = ""
+    for item in todos_arg:
+        es_suba = item["var_pct"] >= 0
+        clase = "up" if es_suba else "down"
+        signo = "+" if es_suba else ""
+        destacada = "row-highlight" if abs(item["var_pct"]) >= THRESHOLD_ARG else ""
+        mkt_tipo = "adr" if "ADR" in item["mercado"] else "merval"
+        noticia_celda = "—"
+        if item["noticia"]:
+            tit = html.escape(item["noticia"]["titulo"])
+            url = html.escape(item["noticia"]["url"])
+            noticia_celda = f'<a href="{url}" target="_blank">{tit}</a>'
+
+        filas_arg_html += f"""
+        <tr class="{destacada}" data-change="{item['var_pct']:.4f}" data-mkt="{mkt_tipo}">
+            <td><strong>{html.escape(item['ticker'])}</strong></td>
+            <td>{html.escape(item['nombre'])}</td>
+            <td><span class="mkt-badge">{html.escape(item['mercado'])}</span></td>
+            <td class="sector-col">{html.escape(item['sector'])}</td>
+            <td class="num">{item['moneda']} {item['cierre']:,.2f}</td>
+            <td class="num {clase}"><strong>{signo}{item['var_pct']:.2f}%</strong></td>
+            <td class="news-col">{noticia_celda}</td>
+        </tr>
+        """
+
     pagina = f"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Radar S&P 500 · Movers &amp; Alpha</title>
+<title>Radar Mercados · S&amp;P 500 &amp; Argentina</title>
 <style>
   :root {{
     --bg: #0d1117; --card: #161b22; --border: #30363d;
@@ -431,10 +613,17 @@ def renderizar_html(
     --green: #3fb950; --green-bg: rgba(63,185,80,0.12);
     --red: #f85149; --red-bg: rgba(248,81,73,0.12);
     --amber: #d29922; --amber-bg: rgba(210,153,34,0.15);
+    --blue: #58a6ff;
   }}
   * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
   body {{ background: var(--bg); color: var(--text); margin: 0; padding: 20px; }}
   .container {{ max-width: 1200px; margin: 0 auto; }}
+  .tabs-bar {{ display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 20px; flex-wrap: wrap; }}
+  .tab-btn {{ background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 9px 18px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }}
+  .tab-btn:hover {{ color: var(--text); border-color: #8b949e; }}
+  .tab-btn.active {{ background: #1f6feb; color: #ffffff; border-color: #388bfd; }}
+  .tab-panel {{ display: none; }}
+  .tab-panel.active {{ display: block; }}
   header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 24px; }}
   h1 {{ font-size: 1.5rem; margin: 0 0 4px 0; }}
   .subtitle {{ color: var(--muted); font-size: 0.88rem; }}
@@ -446,6 +635,7 @@ def renderizar_html(
   .sp-pts {{ font-size: 0.9rem; color: var(--muted); }}
   h2 {{ font-size: 1.12rem; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px; }}
   .badge {{ background: #21262d; border: 1px solid var(--border); padding: 2px 10px; border-radius: 12px; font-size: 0.82rem; }}
+  .mkt-badge {{ background: #21262d; color: var(--blue); border: 1px solid var(--border); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; margin-left: 4px; white-space: nowrap; }}
   .vol-badge {{ background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210,153,34,0.4); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }}
   .vol-mini {{ color: var(--amber); font-size: 0.78rem; font-weight: 600; }}
   .alerts-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin-bottom: 32px; }}
@@ -461,7 +651,7 @@ def renderizar_html(
   .company {{ font-weight: 500; margin-bottom: 4px; }}
   .sub-company {{ font-size: 0.78rem; color: var(--muted); }}
   .meta {{ color: var(--muted); font-size: 0.8rem; }}
-  .news-pill {{ display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: #58a6ff; text-decoration: none; font-size: 0.82rem; line-height: 1.35; }}
+  .news-pill {{ display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--blue); text-decoration: none; font-size: 0.82rem; line-height: 1.35; }}
   .news-pill:hover {{ text-decoration: underline; }}
   .empty-box {{ background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; color: var(--muted); margin-bottom: 28px; }}
   .rankings-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 32px; }}
@@ -476,83 +666,151 @@ def renderizar_html(
   th {{ background: #1c2128; color: var(--muted); font-weight: 600; }}
   td.num, th.num {{ text-align: right; white-space: nowrap; }}
   tr.row-highlight {{ background: rgba(255, 255, 255, 0.03); }}
-  .news-col a {{ color: #58a6ff; text-decoration: none; }}
+  .news-col a {{ color: var(--blue); text-decoration: none; }}
   .news-col a:hover {{ text-decoration: underline; }}
   @media (max-width: 760px) {{ .sector-col {{ display: none; }} }}
 </style>
 </head>
 <body>
 <div class="container">
-  <header>
-    <div>
-      <h1>Radar S&amp;P 500 · Movimientos &amp; Alpha</h1>
-      <div class="subtitle">Rueda: <strong>{fecha_rueda}</strong> · Actualizado: {ahora_ar}</div>
-    </div>
-    <div class="sp500-pill {sp_clase}">
+  <nav class="tabs-bar">
+    <button class="tab-btn active" onclick="cambiarTab('sp500', this)">🇺🇸 S&amp;P 500</button>
+    <button class="tab-btn" onclick="cambiarTab('argentina', this)">🇦🇷 Argentina (ADRs &amp; Merval)</button>
+  </nav>
+
+  <!-- SOLAPA 1: S&P 500 -->
+  <section id="tab-sp500" class="tab-panel active">
+    <header>
       <div>
-        <div class="sp-label">Benchmark S&amp;P 500</div>
-        <div class="sp-pts">{cierre_sp500:,.2f} pts</div>
+        <h1>Radar S&amp;P 500 · Movimientos &amp; Alpha</h1>
+        <div class="subtitle">Rueda: <strong>{fecha_rueda}</strong> · Actualizado: {ahora_ar}</div>
       </div>
-      <div class="sp-val {sp_clase}">{sp_signo}{var_sp500:.2f}%</div>
+      <div class="sp500-pill {sp_clase}">
+        <div>
+          <div class="sp-label">Benchmark S&amp;P 500</div>
+          <div class="sp-pts">{cierre_sp500:,.2f} pts</div>
+        </div>
+        <div class="sp-val {sp_clase}">{sp_signo}{var_sp500:.2f}%</div>
+      </div>
+    </header>
+
+    <h2>Movimientos extremos (±6% o más) <span class="badge">{len(movers_6)}</span></h2>
+    <div class="alerts-grid">{cards_html}</div>
+
+    <h2>Histórico Over / Under Performers <span class="badge">Acumulado {ruedas_registradas} rueda(s)</span></h2>
+    <div class="rankings-grid">
+      <div class="rank-card">
+        <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
+        <table>
+          <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+          <tbody>{over_html}</tbody>
+        </table>
+      </div>
+      <div class="rank-card">
+        <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
+        <table>
+          <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+          <tbody>{under_html}</tbody>
+        </table>
+      </div>
     </div>
-  </header>
 
-  <h2>Movimientos extremos (±6% o más) <span class="badge">{len(movers_6)}</span></h2>
-  <div class="alerts-grid">{cards_html}</div>
+    <h2>Todas las acciones del S&amp;P 500 <span class="badge">{len(todos)}</span></h2>
+    <div class="controls">
+      <input type="text" id="searchSP" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarSP()">
+      <select id="filterModeSP" onchange="filtrarSP()">
+        <option value="all">Todas ({len(todos)})</option>
+        <option value="up">Solo subas (&gt; 0%)</option>
+        <option value="down">Solo bajas (&lt; 0%)</option>
+        <option value="ext">Solo ±6% o más ({len(movers_6)})</option>
+        <option value="vol">Solo volátiles (⚡ 2x o más)</option>
+      </select>
+    </div>
 
-  <h2>Histórico Over / Under Performers <span class="badge">Acumulado {ruedas_registradas} rueda(s)</span></h2>
-  <div class="rankings-grid">
-    <div class="rank-card">
-      <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
-      <table>
-        <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
-        <tbody>{over_html}</tbody>
+    <div class="table-wrap">
+      <table id="stocksTableSP">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Empresa</th>
+            <th class="sector-col">Sector</th>
+            <th class="num">Cierre</th>
+            <th class="num">Variación</th>
+            <th class="num">Alpha</th>
+            <th>Noticia / Explicación</th>
+          </tr>
+        </thead>
+        <tbody>{filas_html}</tbody>
       </table>
     </div>
-    <div class="rank-card">
-      <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
-      <table>
-        <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
-        <tbody>{under_html}</tbody>
+  </section>
+
+  <!-- SOLAPA 2: ARGENTINA -->
+  <section id="tab-argentina" class="tab-panel">
+    <header>
+      <div>
+        <h1>Radar Argentina · ADRs &amp; Panel Merval</h1>
+        <div class="subtitle">Rueda: <strong>{fecha_merv}</strong> · Actualizado: {ahora_ar}</div>
+      </div>
+      <div class="sp500-pill {merv_clase}">
+        <div>
+          <div class="sp-label">Índice S&amp;P Merval</div>
+          <div class="sp-pts">{cierre_merv:,.0f} pts</div>
+        </div>
+        <div class="sp-val {merv_clase}">{merv_signo}{var_merv:.2f}%</div>
+      </div>
+    </header>
+
+    <h2>Movimientos destacados (±5% o más) <span class="badge">{len(movers_arg)}</span></h2>
+    <div class="alerts-grid">{cards_arg_html}</div>
+
+    <h2>ADRs en Wall Street y Panel Líder Merval <span class="badge">{len(todos_arg)}</span></h2>
+    <div class="controls">
+      <input type="text" id="searchARG" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarARG()">
+      <select id="filterMktARG" onchange="filtrarARG()">
+        <option value="all">Todos los mercados ({len(todos_arg)})</option>
+        <option value="adr">Solo ADRs (USD)</option>
+        <option value="merval">Solo Merval Local (ARS)</option>
+      </select>
+      <select id="filterDirARG" onchange="filtrarARG()">
+        <option value="all">Subas y bajas</option>
+        <option value="up">Solo subas (&gt; 0%)</option>
+        <option value="down">Solo bajas (&lt; 0%)</option>
+        <option value="ext">Solo ±5% o más ({len(movers_arg)})</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table id="stocksTableARG">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Empresa</th>
+            <th>Mercado</th>
+            <th class="sector-col">Sector</th>
+            <th class="num">Cierre</th>
+            <th class="num">Variación</th>
+            <th>Noticia / Explicación</th>
+          </tr>
+        </thead>
+        <tbody>{filas_arg_html}</tbody>
       </table>
     </div>
-  </div>
-
-  <h2>Todas las acciones del S&amp;P 500 <span class="badge">{len(todos)}</span></h2>
-  <div class="controls">
-    <input type="text" id="search" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrar()">
-    <select id="filterMode" onchange="filtrar()">
-      <option value="all">Todas ({len(todos)})</option>
-      <option value="up">Solo subas (&gt; 0%)</option>
-      <option value="down">Solo bajas (&lt; 0%)</option>
-      <option value="ext">Solo ±6% o más ({len(movers_6)})</option>
-      <option value="vol">Solo volátiles (⚡ 2x o más)</option>
-    </select>
-  </div>
-
-  <div class="table-wrap">
-    <table id="stocksTable">
-      <thead>
-        <tr>
-          <th>Ticker</th>
-          <th>Empresa</th>
-          <th class="sector-col">Sector</th>
-          <th class="num">Cierre</th>
-          <th class="num">Variación</th>
-          <th class="num">Alpha</th>
-          <th>Noticia / Explicación</th>
-        </tr>
-      </thead>
-      <tbody>{filas_html}</tbody>
-    </table>
-  </div>
+  </section>
 </div>
 
 <script>
-function filtrar() {{
-  const q = document.getElementById('search').value.toLowerCase();
-  const mode = document.getElementById('filterMode').value;
-  const rows = document.querySelectorAll('#stocksTable tbody tr');
+function cambiarTab(tabId, btn) {{
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  btn.classList.add('active');
+}}
+
+function filtrarSP() {{
+  const q = document.getElementById('searchSP').value.toLowerCase();
+  const mode = document.getElementById('filterModeSP').value;
+  const rows = document.querySelectorAll('#stocksTableSP tbody tr');
   rows.forEach(row => {{
     const text = row.innerText.toLowerCase();
     const chg = parseFloat(row.getAttribute('data-change'));
@@ -563,6 +821,24 @@ function filtrar() {{
     else if (mode === 'ext') matchMode = Math.abs(chg) >= 6.0;
     else if (mode === 'vol') matchMode = vol >= 2;
     row.style.display = (text.includes(q) && matchMode) ? '' : 'none';
+  }});
+}}
+
+function filtrarARG() {{
+  const q = document.getElementById('searchARG').value.toLowerCase();
+  const mkt = document.getElementById('filterMktARG').value;
+  const dir = document.getElementById('filterDirARG').value;
+  const rows = document.querySelectorAll('#stocksTableARG tbody tr');
+  rows.forEach(row => {{
+    const text = row.innerText.toLowerCase();
+    const chg = parseFloat(row.getAttribute('data-change'));
+    const rowMkt = row.getAttribute('data-mkt');
+    let matchMkt = (mkt === 'all') || (rowMkt === mkt);
+    let matchDir = true;
+    if (dir === 'up') matchDir = chg > 0;
+    else if (dir === 'down') matchDir = chg < 0;
+    else if (dir === 'ext') matchDir = Math.abs(chg) >= 5.0;
+    row.style.display = (text.includes(q) && matchMkt && matchDir) ? '' : 'none';
   }});
 }}
 </script>
