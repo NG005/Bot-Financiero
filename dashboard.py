@@ -1126,6 +1126,12 @@ function fmtPctRatio(v) {{
   return (v * 100).toFixed(2) + '%';
 }}
 
+function renderSvgChart(serie, moneda) {{function fmtFechaCorta(fStr) {{
+  if (!fStr) return '';
+  const p = fStr.split('-');
+  return p.length === 3 ? `${{p[2]}}/${{p[1]}}` : fStr;
+}}
+
 function renderSvgChart(serie, moneda) {{
   if (!serie || serie.length < 2) {{
     return '<div class="muted" style="font-size:0.82rem;">Se necesitan al menos 2 ruedas registradas para trazar el gráfico.</div>';
@@ -1133,29 +1139,61 @@ function renderSvgChart(serie, moneda) {{
   const vals = serie.map(p => p.c);
   const min = Math.min(...vals);
   const max = Math.max(...vals);
+  const mid = (min + max) / 2;
   const rango = (max - min) || 1;
-  const w = 580, h = 110, pad = 10;
 
-  const coords = serie.map((p, idx) => {{
-    const x = pad + (idx / (serie.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((p.c - min) / rango) * (h - pad * 2);
-    return `${{x.toFixed(1)}},${{y.toFixed(1)}}`;
-  }}).join(' ');
+  const w = 600, h = 155;
+  const padL = 74, padR = 16, padT = 14, padB = 26;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
 
   const subio = vals[vals.length - 1] >= vals[0];
   const color = subio ? '#3fb950' : '#f85149';
-  const fIni = serie[0].f;
-  const fFin = serie[serie.length - 1].f;
+
+  const puntos = serie.map((p, idx) => {{
+    const x = padL + (idx / (serie.length - 1)) * plotW;
+    const y = padT + plotH - ((p.c - min) / rango) * plotH;
+    return {{ x, y, c: p.c, f: p.f }};
+  }});
+
+  const polyCoords = puntos.map(pt => `${{pt.x.toFixed(1)}},${{pt.y.toFixed(1)}}`).join(' ');
+
+  const nivelesY = [
+    {{ val: max, y: padT }},
+    {{ val: mid, y: padT + plotH / 2 }},
+    {{ val: min, y: padT + plotH }}
+  ];
+
+  const gridYHtml = nivelesY.map(lv => `
+    <line x1="${{padL}}" y1="${{lv.y.toFixed(1)}}" x2="${{w - padR}}" y2="${{lv.y.toFixed(1)}}" stroke="#30363d" stroke-dasharray="3,3" stroke-width="1" />
+    <text x="${{padL - 8}}" y="${{(lv.y + 4).toFixed(1)}}" fill="#8b949e" font-size="10.5" text-anchor="end">${{fmtNum(lv.val, 2)}}</text>
+  `).join('');
+
+  const midIdx = Math.floor((puntos.length - 1) / 2);
+  const indicesX = puntos.length >= 3 ? [0, midIdx, puntos.length - 1] : [0, puntos.length - 1];
+  const labelsXHtml = indicesX.map(i => `
+    <text x="${{puntos[i].x.toFixed(1)}}" y="${{h - 6}}" fill="#8b949e" font-size="10.5" text-anchor="middle">${{fmtFechaCorta(puntos[i].f)}}</text>
+  `).join('');
+
+  const dotsHtml = puntos.map(pt => `
+    <circle cx="${{pt.x.toFixed(1)}}" cy="${{pt.y.toFixed(1)}}" r="3.5" fill="${{color}}" stroke="#0d1117" stroke-width="1.5">
+      <title>${{pt.f}}: ${{moneda}} ${{fmtNum(pt.c)}}</title>
+    </circle>
+  `).join('');
 
   return `
     <div class="chart-head">
-      <span>Evolución de precio (${{fIni}} → ${{fFin}})</span>
-      <span>Mín: ${{moneda}} ${{fmtNum(min)}} · Máx: ${{moneda}} ${{fmtNum(max)}}</span>
+      <span>Evolución de precio (${{moneda}})</span>
+      <span>Rango: ${{moneda}} ${{fmtNum(min)}} – ${{moneda}} ${{fmtNum(max)}}</span>
     </div>
-    <svg viewBox="0 0 ${{w}} ${{h}}" style="width:100%; height:110px; display:block;">
-      <polyline fill="none" stroke="${{color}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${{coords}}" />
+    <svg viewBox="0 0 ${{w}} ${{h}}" style="width:100%; height:155px; display:block;">
+      ${{gridYHtml}}
+      ${{labelsXHtml}}
+      <polyline fill="none" stroke="${{color}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${{polyCoords}}" />
+      ${{dotsHtml}}
     </svg>
   `;
+}}
 }}
 
 function abrirFicha(ticker) {{
