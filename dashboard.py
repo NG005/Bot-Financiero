@@ -493,7 +493,7 @@ def renderizar_html(
     argt_clase = "up" if var_argt >= 0 else "down"
     argt_signo = "+" if var_argt >= 0 else ""
 
-    # --- SECCIÓN S&P 500 ---
+    # --- TARJETAS S&P 500 ---
     if movers_6:
         cards_html = ""
         for item in movers_6:
@@ -578,7 +578,7 @@ def renderizar_html(
         </tr>
         """
 
-    # --- SECCIÓN ARGENTINA ---
+    # --- TARJETAS Y TABLA ARGENTINA ---
     if movers_arg:
         cards_arg_html = ""
         for item in movers_arg:
@@ -633,7 +633,7 @@ def renderizar_html(
         </tr>
         """
 
-    # --- SECCIÓN POR INDUSTRIA / SECTOR ---
+    # --- TARJETAS SECTORES ---
     def render_sectores_grid(lista_sectores: list[dict]) -> str:
         if not lista_sectores:
             return '<div class="empty-box">Sin datos sectoriales disponibles.</div>'
@@ -672,7 +672,7 @@ def renderizar_html(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Radar Mercados · S&amp;P 500, Argentina &amp; Sectores</title>
+<title>Radar Mercados · S&amp;P 500 &amp; Argentina</title>
 <style>
   :root {{
     --bg: #0d1117; --card: #161b22; --border: #30363d;
@@ -685,17 +685,18 @@ def renderizar_html(
   * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
   body {{ background: var(--bg); color: var(--text); margin: 0; padding: 20px; }}
   .container {{ max-width: 1200px; margin: 0 auto; }}
-  .tabs-bar {{ display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 20px; flex-wrap: wrap; }}
+  .tabs-bar {{ display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px; flex-wrap: wrap; }}
   .tab-btn {{ background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 9px 18px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }}
   .tab-btn:hover {{ color: var(--text); border-color: #8b949e; }}
   .tab-btn.active {{ background: #1f6feb; color: #ffffff; border-color: #388bfd; }}
-  .sub-toggle {{ display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px; gap: 4px; }}
-  .sub-btn {{ background: transparent; color: var(--muted); border: none; padding: 7px 14px; border-radius: 6px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }}
-  .sub-btn.active {{ background: #21262d; color: var(--text); }}
-  .tab-panel, .sector-panel {{ display: none; }}
-  .tab-panel.active, .sector-panel.active {{ display: block; }}
-  header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 24px; }}
-  h1 {{ font-size: 1.5rem; margin: 0 0 4px 0; }}
+  .sub-nav {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; background: var(--card); border: 1px solid var(--border); padding: 6px; border-radius: 10px; }}
+  .sub-btn {{ background: transparent; color: var(--muted); border: 1px solid transparent; padding: 8px 14px; border-radius: 7px; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }}
+  .sub-btn:hover {{ color: var(--text); background: rgba(255,255,255,0.04); }}
+  .sub-btn.active {{ background: #21262d; color: #ffffff; border-color: var(--border); }}
+  .tab-panel, .sub-panel {{ display: none; }}
+  .tab-panel.active, .sub-panel.active {{ display: block; }}
+  header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; }}
+  h1 {{ font-size: 1.45rem; margin: 0 0 4px 0; }}
   .subtitle {{ color: var(--muted); font-size: 0.88rem; }}
   .sp500-pill {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }}
   .sp500-pill.up {{ border-color: rgba(63,185,80,0.45); background: var(--green-bg); }}
@@ -704,12 +705,12 @@ def renderizar_html(
   .sp-val {{ font-size: 1.25rem; font-weight: 700; }}
   .sp-pts {{ font-size: 0.9rem; color: var(--muted); }}
   h2 {{ font-size: 1.12rem; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px; }}
-  .badge {{ background: #21262d; border: 1px solid var(--border); padding: 2px 10px; border-radius: 12px; font-size: 0.82rem; }}
+  .badge {{ background: #21262d; border: 1px solid var(--border); padding: 1px 8px; border-radius: 10px; font-size: 0.78rem; color: var(--text); }}
   .mkt-badge {{ background: #21262d; color: var(--blue); border: 1px solid var(--border); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; margin-left: 4px; white-space: nowrap; }}
   .vol-badge {{ background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210,153,34,0.4); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }}
   .vol-mini {{ color: var(--amber); font-size: 0.78rem; font-weight: 600; }}
-  .alerts-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin-bottom: 32px; }}
-  .sectors-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; margin-bottom: 24px; }}
+  .alerts-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }}
+  .sectors-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }}
   .alert-card, .sector-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); }}
   .alert-card.up, .sector-card.up {{ border-left-color: var(--green); background: linear-gradient(135deg, var(--green-bg), var(--card) 60%); }}
   .alert-card.down, .sector-card.down {{ border-left-color: var(--red); background: linear-gradient(135deg, var(--red-bg), var(--card) 60%); }}
@@ -728,8 +729,8 @@ def renderizar_html(
   .sector-extremes {{ display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 6px; gap: 8px; }}
   .news-pill {{ display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--blue); text-decoration: none; font-size: 0.82rem; line-height: 1.35; }}
   .news-pill:hover {{ text-decoration: underline; }}
-  .empty-box {{ background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; color: var(--muted); margin-bottom: 28px; }}
-  .rankings-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 32px; }}
+  .empty-box {{ background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; color: var(--muted); }}
+  .rankings-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }}
   .rank-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }}
   .rank-header {{ padding: 12px 14px; background: #1c2128; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 0.95rem; display: flex; justify-content: space-between; }}
   .controls {{ display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }}
@@ -748,13 +749,13 @@ def renderizar_html(
 </head>
 <body>
 <div class="container">
+  <!-- MENÚ PRINCIPAL DE MERCADO -->
   <nav class="tabs-bar">
-    <button class="tab-btn active" onclick="cambiarTab('sp500', this)">🇺🇸 S&amp;P 500</button>
-    <button class="tab-btn" onclick="cambiarTab('argentina', this)">🇦🇷 Argentina (ADRs &amp; Merval)</button>
-    <button class="tab-btn" onclick="cambiarTab('sectores', this)">📊 Por Industria / Sector</button>
+    <button class="tab-btn active" onclick="cambiarMercado('sp500', this)">🇺🇸 S&amp;P 500</button>
+    <button class="tab-btn" onclick="cambiarMercado('argentina', this)">🇦🇷 Argentina (ADRs &amp; Merval)</button>
   </nav>
 
-  <!-- SOLAPA 1: S&P 500 -->
+  <!-- ==================== MERCADO 1: S&P 500 ==================== -->
   <section id="tab-sp500" class="tab-panel active">
     <header>
       <div>
@@ -770,58 +771,71 @@ def renderizar_html(
       </div>
     </header>
 
-    <h2>Movimientos extremos (±6% o más) <span class="badge">{len(movers_6)}</span></h2>
-    <div class="alerts-grid">{cards_html}</div>
+    <div class="sub-nav" id="subnav-sp500">
+      <button class="sub-btn active" onclick="cambiarVista('sp500', 'sp-extremos', this)">⚡ Movimientos extremos <span class="badge">{len(movers_6)}</span></button>
+      <button class="sub-btn" onclick="cambiarVista('sp500', 'sp-historico', this)">🏆 Histórico Over / Under <span class="badge">{ruedas_registradas}d</span></button>
+      <button class="sub-btn" onclick="cambiarVista('sp500', 'sp-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_sp)}</span></button>
+      <button class="sub-btn" onclick="cambiarVista('sp500', 'sp-todas', this)">📋 S&amp;P 500 Completo <span class="badge">{len(todos)}</span></button>
+    </div>
 
-    <h2>Histórico Over / Under Performers <span class="badge">Acumulado {ruedas_registradas} rueda(s)</span></h2>
-    <div class="rankings-grid">
-      <div class="rank-card">
-        <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
-        <table>
-          <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
-          <tbody>{over_html}</tbody>
-        </table>
-      </div>
-      <div class="rank-card">
-        <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
-        <table>
-          <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
-          <tbody>{under_html}</tbody>
-        </table>
+    <div id="sp-extremos" class="sub-panel active">
+      <div class="alerts-grid">{cards_html}</div>
+    </div>
+
+    <div id="sp-historico" class="sub-panel">
+      <div class="rankings-grid">
+        <div class="rank-card">
+          <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum. ({ruedas_registradas} ruedas)</span></div>
+          <table>
+            <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+            <tbody>{over_html}</tbody>
+          </table>
+        </div>
+        <div class="rank-card">
+          <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum. ({ruedas_registradas} ruedas)</span></div>
+          <table>
+            <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+            <tbody>{under_html}</tbody>
+          </table>
+        </div>
       </div>
     </div>
 
-    <h2>Todas las acciones del S&amp;P 500 <span class="badge">{len(todos)}</span></h2>
-    <div class="controls">
-      <input type="text" id="searchSP" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarSP()">
-      <select id="filterModeSP" onchange="filtrarSP()">
-        <option value="all">Todas ({len(todos)})</option>
-        <option value="up">Solo subas (&gt; 0%)</option>
-        <option value="down">Solo bajas (&lt; 0%)</option>
-        <option value="ext">Solo ±6% o más ({len(movers_6)})</option>
-        <option value="vol">Solo volátiles (⚡ 2x o más)</option>
-      </select>
+    <div id="sp-sectores" class="sub-panel">
+      <div class="sectors-grid">{sectores_sp_html}</div>
     </div>
 
-    <div class="table-wrap">
-      <table id="stocksTableSP">
-        <thead>
-          <tr>
-            <th>Ticker</th>
-            <th>Empresa</th>
-            <th class="sector-col">Sector</th>
-            <th class="num">Cierre</th>
-            <th class="num">Variación</th>
-            <th class="num">Alpha</th>
-            <th>Noticia / Explicación</th>
-          </tr>
-        </thead>
-        <tbody>{filas_html}</tbody>
-      </table>
+    <div id="sp-todas" class="sub-panel">
+      <div class="controls">
+        <input type="text" id="searchSP" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarSP()">
+        <select id="filterModeSP" onchange="filtrarSP()">
+          <option value="all">Todas ({len(todos)})</option>
+          <option value="up">Solo subas (&gt; 0%)</option>
+          <option value="down">Solo bajas (&lt; 0%)</option>
+          <option value="ext">Solo ±6% o más ({len(movers_6)})</option>
+          <option value="vol">Solo volátiles (⚡ 2x o más)</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="stocksTableSP">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Empresa</th>
+              <th class="sector-col">Sector</th>
+              <th class="num">Cierre</th>
+              <th class="num">Variación</th>
+              <th class="num">Alpha</th>
+              <th>Noticia / Explicación</th>
+            </tr>
+          </thead>
+          <tbody>{filas_html}</tbody>
+        </table>
+      </div>
     </div>
   </section>
 
-  <!-- SOLAPA 2: ARGENTINA -->
+  <!-- ==================== MERCADO 2: ARGENTINA ==================== -->
   <section id="tab-argentina" class="tab-panel">
     <header>
       <div>
@@ -837,80 +851,68 @@ def renderizar_html(
       </div>
     </header>
 
-    <h2>Movimientos destacados (±5% o más) <span class="badge">{len(movers_arg)}</span></h2>
-    <div class="alerts-grid">{cards_arg_html}</div>
-
-    <h2>ADRs en Wall Street y Panel Líder Merval <span class="badge">{len(todos_arg)}</span></h2>
-    <div class="controls">
-      <input type="text" id="searchARG" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarARG()">
-      <select id="filterMktARG" onchange="filtrarARG()">
-        <option value="all">Todos los mercados ({len(todos_arg)})</option>
-        <option value="adr">Solo ADRs (USD)</option>
-        <option value="merval">Solo Merval Local (ARS)</option>
-      </select>
-      <select id="filterDirARG" onchange="filtrarARG()">
-        <option value="all">Subas y bajas</option>
-        <option value="up">Solo subas (&gt; 0%)</option>
-        <option value="down">Solo bajas (&lt; 0%)</option>
-        <option value="ext">Solo ±5% o más ({len(movers_arg)})</option>
-      </select>
+    <div class="sub-nav" id="subnav-argentina">
+      <button class="sub-btn active" onclick="cambiarVista('argentina', 'arg-extremos', this)">⚡ Movimientos destacados (±5%) <span class="badge">{len(movers_arg)}</span></button>
+      <button class="sub-btn" onclick="cambiarVista('argentina', 'arg-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_arg)}</span></button>
+      <button class="sub-btn" onclick="cambiarVista('argentina', 'arg-todas', this)">📋 ADRs &amp; Merval Completo <span class="badge">{len(todos_arg)}</span></button>
     </div>
 
-    <div class="table-wrap">
-      <table id="stocksTableARG">
-        <thead>
-          <tr>
-            <th>Ticker</th>
-            <th>Empresa</th>
-            <th>Mercado</th>
-            <th class="sector-col">Sector</th>
-            <th class="num">Cierre</th>
-            <th class="num">Variación</th>
-            <th>Noticia / Explicación</th>
-          </tr>
-        </thead>
-        <tbody>{filas_arg_html}</tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- SOLAPA 3: POR INDUSTRIA / SECTOR -->
-  <section id="tab-sectores" class="tab-panel">
-    <header>
-      <div>
-        <h1>Rendimiento por Industria / Sector</h1>
-        <div class="subtitle">Promedio equiponderado diario por sector · Actualizado: {ahora_ar}</div>
-      </div>
-      <div class="sub-toggle">
-        <button class="sub-btn active" onclick="cambiarSectorPais('sp', this)">🇺🇸 EE. UU. (S&amp;P 500)</button>
-        <button class="sub-btn" onclick="cambiarSectorPais('arg', this)">🇦🇷 Argentina</button>
-      </div>
-    </header>
-
-    <div id="sector-panel-sp" class="sector-panel active">
-      <h2>Sectores GICS · S&amp;P 500 <span class="badge">{len(sectores_sp)} sectores</span></h2>
-      <div class="sectors-grid">{sectores_sp_html}</div>
+    <div id="arg-extremos" class="sub-panel active">
+      <div class="alerts-grid">{cards_arg_html}</div>
     </div>
 
-    <div id="sector-panel-arg" class="sector-panel">
-      <h2>Sectores · Argentina (ADRs &amp; Merval) <span class="badge">{len(sectores_arg)} sectores</span></h2>
+    <div id="arg-sectores" class="sub-panel">
       <div class="sectors-grid">{sectores_arg_html}</div>
+    </div>
+
+    <div id="arg-todas" class="sub-panel">
+      <div class="controls">
+        <input type="text" id="searchARG" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarARG()">
+        <select id="filterMktARG" onchange="filtrarARG()">
+          <option value="all">Todos los mercados ({len(todos_arg)})</option>
+          <option value="adr">Solo ADRs (USD)</option>
+          <option value="merval">Solo Merval Local (ARS)</option>
+        </select>
+        <select id="filterDirARG" onchange="filtrarARG()">
+          <option value="all">Subas y bajas</option>
+          <option value="up">Solo subas (&gt; 0%)</option>
+          <option value="down">Solo bajas (&lt; 0%)</option>
+          <option value="ext">Solo ±5% o más ({len(movers_arg)})</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="stocksTableARG">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Empresa</th>
+              <th>Mercado</th>
+              <th class="sector-col">Sector</th>
+              <th class="num">Cierre</th>
+              <th class="num">Variación</th>
+              <th>Noticia / Explicación</th>
+            </tr>
+          </thead>
+          <tbody>{filas_arg_html}</tbody>
+        </table>
+      </div>
     </div>
   </section>
 </div>
 
 <script>
-function cambiarTab(tabId, btn) {{
+function cambiarMercado(tabId, btn) {{
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + tabId).classList.add('active');
   btn.classList.add('active');
 }}
 
-function cambiarSectorPais(pais, btn) {{
-  document.querySelectorAll('.sector-panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('sector-panel-' + pais).classList.add('active');
+function cambiarVista(mercado, panelId, btn) {{
+  const contenedor = document.getElementById('tab-' + mercado);
+  contenedor.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+  contenedor.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(panelId).classList.add('active');
   btn.classList.add('active');
 }}
 
