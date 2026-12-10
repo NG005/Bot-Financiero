@@ -28,21 +28,25 @@ HEADERS_WEB = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-# Búsquedas dirigidas vía Google News RSS (acotadas a últimos 4 días para no perder nada corriendo cada 2 días)
+# Búsquedas dirigidas vía Google News RSS (acotadas a últimos 4 días)
 QUERIES_GOOGLE_NEWS = [
-    '("FIUBA" OR "Facultad de Ingeniería" UBA) (proyecto OR competencia OR club OR robótica OR aeroespacial OR intercambio OR beca) when:4d',
-    '("Centro Argentino de Ingenieros" OR "CAI") (ingeniería OR evento OR congreso OR visita OR premio) when:4d',
-    '("feria de empleo" OR "feria laboral" OR "búsqueda laboral") ("FIUBA" OR "UBA" OR "ingeniería" OR "ciencias económicas") when:4d',
-    '("visita a planta" OR "visita técnica" OR "recorrida técnica") ("ingeniería" OR "FIUBA" OR "UBA" OR "CAI") when:4d',
+    '("FIUBA" OR "Facultad de Ingeniería" UBA) (proyecto OR competencia OR club OR robótica OR aeroespacial OR intercambio OR beca OR charla OR seminario) when:4d',
+    '("Centro Argentino de Ingenieros" OR "CAI") (ingeniería OR evento OR congreso OR charla OR visita OR premio) when:4d',
+    '("feria de empleo" OR "feria laboral" OR "pasantías" OR "jóvenes profesionales") ("FIUBA" OR "UBA" OR "ingeniería" OR "ciencias económicas") when:4d',
+    '("visita a planta" OR "visita técnica" OR "recorrida técnica" OR "charla técnica") ("ingeniería" OR "FIUBA" OR "UBA" OR "CAI") when:4d',
 ]
 
 # Sitios institucionales a raspar directamente
 SITIOS_DIRECTOS = [
     {"nombre": "FIUBA Noticias", "url": "https://www.fi.uba.ar/noticias", "base": "https://www.fi.uba.ar"},
-    {"nombre": "FIUBA Internacionales", "url": "https://www.fi.uba.ar/internacionales/noticias", "base": "https://www.fi.uba.ar"},
+    {"nombre": "FIUBA Internacionales", "url": "https://www.fi.uba.ar/investigacion/relaciones-internacionales", "base": "https://www.fi.uba.ar"},
+    {"nombre": "FIUBA Bolsa Laboral", "url": "https://www.fi.uba.ar/graduados/bolsa-de-trabajo", "base": "https://www.fi.uba.ar"},
     {"nombre": "CAI Noticias", "url": "https://cai.org.ar/noticias/", "base": "https://cai.org.ar"},
 ]
 
+def utc_now_str(delta_days: int = 0) -> str:
+    dt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=delta_days)
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def inicializar_db():
     conn = sqlite3.connect(DB_PATH)
@@ -55,8 +59,7 @@ def inicializar_db():
             insertado_en TEXT NOT NULL
         )
     """)
-    # Purga > 90 días
-    limite = (datetime.datetime.utcnow() - datetime.timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    limite = utc_now_str(delta_days=-90)
     cur.execute("DELETE FROM noticias_fiuba WHERE insertado_en < ?", (limite,))
     conn.commit()
     conn.close()
@@ -74,7 +77,7 @@ def obtener_ids_vistos() -> set[str]:
 def guardar_vistas(items: list[dict]):
     if not items:
         return
-    ahora = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    ahora = utc_now_str()
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
     cur.executemany(
@@ -166,25 +169,25 @@ def curar_con_gemini(candidatas: list[dict]) -> list[dict]:
         for idx, c in enumerate(candidatas)
     ]
 
-    prompt = f"""Sos un curador de oportunidades y novedades para un estudiante de ingeniería de la FIUBA (UBA, Argentina).
+   prompt = f"""Sos un curador de oportunidades y novedades para un estudiante de ingeniería de la FIUBA (UBA, Argentina).
 Evaluá la siguiente lista de noticias/avisos y seleccioná ÚNICAMENTE los que encajen con alguno de estos 5 ejes:
 1. "Clubes & Proyectos" -> Clubes estudiantiles, competencias, equipos de desarrollo (robótica, cohetería, racing, aeroespacial, IEEE, hackathons, proyectos FIUBA).
-2. "CAI & Ingeniería" -> Eventos, charlas técnicas, congresos, premios o novedades del Centro Argentino de Ingenieros (CAI) o ingeniería argentina relevante.
-3. "Ferias de Empleo" -> Ferias laborales, encuentros con empresas, búsquedas o programas orientados a estudiantes de ingeniería o ciencias económicas en Argentina.
+2. "CAI & Ingeniería" -> Eventos, charlas técnicas, seminarios abiertos, jornadas departamentales, congresos o premios del Centro Argentino de Ingenieros (CAI) o ingeniería argentina.
+3. "Ferias & Pasantías" -> Ferias laborales, convocatorias de pasantías, programas de jóvenes profesionales o encuentros con empresas orientados a estudiantes de ingeniería o ciencias económicas en Argentina.
 4. "Visitas a Plantas" -> Visitas técnicas a fábricas, centrales energéticas, obras de infraestructura o industrias.
 5. "Intercambios & Becas" -> Convocatorias de movilidad internacional, intercambios (ARFITEC, ESCALA, convenios), doble titulación o becas académicas.
 
 DESCARTÁ estrictamente:
 - Trámites burocráticos internos (cortes de luz, cambio de horario de ventanilla, actas del Consejo Directivo, paros).
 - Noticias políticas generales o policiales que solo mencionan "UBA" o "ingeniería" de pasada.
-- Publicidades genéricas o cursos pagos sin relación universitaria/institucional.
+- Publicidades genéricas o cursos arancelados sin relación universitaria/institucional.
 
 Devolvé ÚNICAMENTE un JSON válido con esta estructura (si ninguna sirve, devolvé {{"seleccionadas": []}}):
 {{
   "seleccionadas": [
     {{
       "idx": 0,
-      "categoria": "Intercambios & Becas",
+      "categoria": "Ferias & Pasantías",
       "titulo_limpio": "Título claro y conciso en español",
       "bajada": "Resumen de 1 a 2 oraciones con fechas clave, requisitos o por qué importa."
     }}
