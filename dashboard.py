@@ -2,6 +2,7 @@ import datetime
 import html
 import io
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -185,8 +186,8 @@ def buscar_noticia_google_rss(ticker: str, nombre: str, idioma: str = "en") -> d
 
 def guardar_historico_y_calcular_rankings(
     fecha_rueda: str, resultados: list[dict], var_sp500: float
-) -> tuple[dict[str, int], list[dict], list[dict]]:
-    """Guarda la rueda en SQLite y devuelve conteo de volatilidad + top over/under performers."""
+) -> tuple[dict[str, int], list[dict], list[dict], dict[str, float]]:
+    """Guarda la rueda en SQLite y calcula retorno compuesto real + volatilidad."""
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
@@ -226,10 +227,11 @@ def guardar_historico_y_calcular_rankings(
 
     if not fechas:
         conn.close()
-        return {}, [], []
+        return {}, [], [], {}
 
     placeholders = ",".join("?" for _ in fechas)
 
+    # Conteo de ruedas con |var_pct| >= 6%
     cur.execute(
         f"""
         SELECT ticker, COUNT(*) as veces
@@ -241,63 +243,74 @@ def guardar_historico_y_calcular_rankings(
     )
     volatilidad_map = {row[0]: row[1] for row in cur.fetchall()}
 
+    # Leer todas las variaciones diarias ordenadas cronológicamente para interés compuesto real
     cur.execute(
         f"""
-        SELECT
-            ticker,
-            COUNT(*) as ruedas,
-            SUM(var_pct) as suma_var,
-            SUM(alpha) as suma_alpha,
-            SUM(CASE WHEN alpha > 0 THEN 1 ELSE 0 END) as ruedas_ganadoras
+        SELECT fecha, ticker, var_pct, var_sp500
         FROM historico_diario
         WHERE fecha IN ({placeholders})
-        GROUP BY ticker
-        HAVING ruedas >= ?
+        ORDER BY fecha ASC
         """,
-        (*fechas, max(1, num_ruedas // 2)),
+        tuple(fechas),
     )
-    rows = cur.fetchall()
+    series_por_ticker: dict[str, list[tuple[float, float]]] = {}
+    for _, tk, v_pct, v_sp in cur.fetchall():
+        series_por_ticker.setdefault(tk, []).append((v_pct, v_sp))
+
     conn.close()
 
-    ranking = [
-        {
-            "ticker": r[0],
-            "ruedas": r[1],
-            "suma_var": r[2],
-            "suma_alpha": r[3],
-            "ruedas_ganadoras": r[4],
-            "volatil_veces": volatilidad_map.get(r[0], 0),
-        }
-        for r in rows
-    ]
+    min_ruedas = max(1, num_ruedas // 2)
+    ranking = []
+    retorno_compuesto_map: dict[str, float] = {}
 
-    overperformers = sorted(ranking, key=lambda x: x["suma_alpha"], reverse=True)[:10]
-    underperformers = sorted(ranking, key=lambda x: x["suma_alpha"])[:10]
-    return volatilidad_map, overperformers, underperformers
+    for tk, pares in series_por_ticker.items():
+        if len(pares) < min_ruedas:
+            continue
+        # Retorno compuesto real: prod(1 + r_i / 100) - 1
+        ret_comp = (math.prod(1.0 + (v / 100.0) for v, _ in pares) - 1.0) * 100.0
+        sp_comp = (math.prod(1.0 + (s / 100.0) for _, s in pares) - 1.0) * 100.0
+        alpha_comp = ret_comp - sp_comp
+        retorno_compuesto_map[tk] = ret_comp
+
+        ranking.append({
+            "ticker": tk,
+            "ruedas": len(pares),
+            "ret_comp": ret_comp,
+            "alpha_comp": alpha_comp,
+            "volatil_veces": volatilidad_map.get(tk, 0),
+        })
+
+    overperformers = sorted(ranking, key=lambda x: x["alpha_comp"], reverse=True)[:10]
+    underperformers = sorted(ranking, key=lambda x: x["alpha_comp"])[:10]
+    return volatilidad_map, overperformers, underperformers, retorno_compuesto_map
 
 
-def agrupar_por_sector(items: list[dict]) -> list[dict]:
-    """Agrupa las acciones por sector/industria y calcula promedio, mejor y peor."""
+def agrupar_por_sector(items: list[dict], campo_valor: str = "var_pct") -> list[dict]:
+    """Agrupa las acciones por sector/industria según el campo elegido (diario o compuesto)."""
     grupos: dict[str, list[dict]] = {}
     for it in items:
+        if campo_valor not in it:
+            continue
         sec = it.get("sector") or "Otros"
         grupos.setdefault(sec, []).append(it)
 
     resumen_sectores = []
     for sec, lista in grupos.items():
-        promedio = sum(x["var_pct"] for x in lista) / len(lista)
-        subas = sum(1 for x in lista if x["var_pct"] > 0)
-        bajas = sum(1 for x in lista if x["var_pct"] < 0)
-        mejor = max(lista, key=lambda x: x["var_pct"])
-        peor = min(lista, key=lambda x: x["var_pct"])
+        promedio = sum(x[campo_valor] for x in lista) / len(lista)
+        subas = sum(1 for x in lista if x[campo_valor] > 0)
+        bajas = sum(1 for x in lista if x[campo_valor] < 0)
+        neutras = len(lista) - subas - bajas
+        mejor = max(lista, key=lambda x: x[campo_valor])
+        peor = min(lista, key=lambda x: x[campo_valor])
         resumen_sectores.append({
             "sector": sec,
             "cantidad": len(lista),
             "promedio": promedio,
             "subas": subas,
             "bajas": bajas,
-            "mejor": mejor,
-            "peor": peor,
+            "neutras": neutras,
+            "mejor": {"ticker": mejor["ticker"], "val": mejor[campo_valor]},
+            "peor": {"ticker": peor["ticker"], "val": peor[campo_valor]},
         })
 
     resumen_sectores.sort(key=lambda x: x["promedio"], reverse=True)
@@ -431,12 +444,14 @@ def generar_dashboard():
         except Exception:
             continue
 
-    volatilidad_map, overperformers, underperformers = guardar_historico_y_calcular_rankings(
-        fecha_rueda, resultados, var_sp500
+    volatilidad_map, overperformers, underperformers, retorno_compuesto_map = (
+        guardar_historico_y_calcular_rankings(fecha_rueda, resultados, var_sp500)
     )
 
     for r in resultados:
         r["volatil_veces"] = volatilidad_map.get(r["ticker"], 0)
+        if r["ticker"] in retorno_compuesto_map:
+            r["ret_comp"] = retorno_compuesto_map[r["ticker"]]
 
     resultados.sort(key=lambda x: x["var_pct"], reverse=True)
     movers_6 = [r for r in resultados if abs(r["var_pct"]) >= THRESHOLD_SP500]
@@ -444,8 +459,9 @@ def generar_dashboard():
 
     resultados_arg, movers_arg, cierre_argt, var_argt, fecha_arg = procesar_argentina(noticias)
 
-    sectores_sp = agrupar_por_sector(resultados)
-    sectores_arg = agrupar_por_sector(resultados_arg)
+    sectores_sp_hoy = agrupar_por_sector(resultados, campo_valor="var_pct")
+    sectores_sp_hist = agrupar_por_sector(resultados, campo_valor="ret_comp")
+    sectores_arg_hoy = agrupar_por_sector(resultados_arg, campo_valor="var_pct")
 
     logging.info(
         f"S&P 500: {var_sp500:+.2f}% | Procesadas: {len(resultados)} | Movers >= +-6%: {len(movers_6)}"
@@ -464,8 +480,9 @@ def generar_dashboard():
         cierre_argt,
         var_argt,
         fecha_arg,
-        sectores_sp,
-        sectores_arg,
+        sectores_sp_hoy,
+        sectores_sp_hist,
+        sectores_arg_hoy,
     )
 
 
@@ -483,8 +500,9 @@ def renderizar_html(
     cierre_argt: float,
     var_argt: float,
     fecha_arg: str,
-    sectores_sp: list[dict],
-    sectores_arg: list[dict],
+    sectores_sp_hoy: list[dict],
+    sectores_sp_hist: list[dict],
+    sectores_arg_hoy: list[dict],
 ):
     ahora_ar = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime("%d/%m/%Y %H:%M ART")
     sp_clase = "up" if var_sp500 >= 0 else "down"
@@ -532,14 +550,15 @@ def renderizar_html(
         for idx, r in enumerate(lista, 1):
             t = r["ticker"]
             nombre = meta_por_ticker.get(t, {}).get("nombre", t)
-            clase = "up" if r["suma_alpha"] >= 0 else "down"
+            ret_clase = "up" if r["ret_comp"] >= 0 else "down"
+            alpha_clase = "up" if r["alpha_comp"] >= 0 else "down"
             vol_tag = f' <span class="vol-mini">⚡{r["volatil_veces"]}x</span>' if r["volatil_veces"] >= 2 else ""
             html_rows += f"""
             <tr>
                 <td class="num muted">{idx}</td>
                 <td><strong>{html.escape(t)}</strong>{vol_tag}<div class="sub-company">{html.escape(nombre)}</div></td>
-                <td class="num">{r['suma_var']:+.2f}%</td>
-                <td class="num {clase}"><strong>{r['suma_alpha']:+.2f}%</strong></td>
+                <td class="num {ret_clase}">{r['ret_comp']:+.2f}%</td>
+                <td class="num {alpha_clase}"><strong>{r['alpha_comp']:+.2f}%</strong></td>
             </tr>
             """
         return html_rows
@@ -568,12 +587,12 @@ def renderizar_html(
 
         filas_html += f"""
         <tr class="{destacada}" data-change="{item['var_pct']:.4f}" data-vol="{item['volatil_veces']}">
-            <td><strong>{html.escape(item['ticker'])}</strong>{vol_tag}</td>
-            <td>{html.escape(item['nombre'])}</td>
-            <td class="sector-col">{html.escape(item['sector'])}</td>
-            <td class="num">US$ {item['cierre']:.2f}</td>
-            <td class="num {clase}"><strong>{signo}{item['var_pct']:.2f}%</strong></td>
-            <td class="num {alpha_clase}">{item['alpha']:+.2f}%</td>
+            <td data-sort="{html.escape(item['ticker'])}"><strong>{html.escape(item['ticker'])}</strong>{vol_tag}</td>
+            <td data-sort="{html.escape(item['nombre'])}">{html.escape(item['nombre'])}</td>
+            <td class="sector-col" data-sort="{html.escape(item['sector'])}">{html.escape(item['sector'])}</td>
+            <td class="num" data-sort="{item['cierre']:.4f}">US$ {item['cierre']:.2f}</td>
+            <td class="num {clase}" data-sort="{item['var_pct']:.4f}"><strong>{signo}{item['var_pct']:.2f}%</strong></td>
+            <td class="num {alpha_clase}" data-sort="{item['alpha']:.4f}">{item['alpha']:+.2f}%</td>
             <td class="news-col">{noticia_celda}</td>
         </tr>
         """
@@ -623,18 +642,18 @@ def renderizar_html(
 
         filas_arg_html += f"""
         <tr class="{destacada}" data-change="{item['var_pct']:.4f}" data-mkt="{mkt_tipo}">
-            <td><strong>{html.escape(item['ticker'])}</strong></td>
-            <td>{html.escape(item['nombre'])}</td>
-            <td><span class="mkt-badge">{html.escape(item['mercado'])}</span></td>
-            <td class="sector-col">{html.escape(item['sector'])}</td>
-            <td class="num">{item['moneda']} {item['cierre']:,.2f}</td>
-            <td class="num {clase}"><strong>{signo}{item['var_pct']:.2f}%</strong></td>
+            <td data-sort="{html.escape(item['ticker'])}"><strong>{html.escape(item['ticker'])}</strong></td>
+            <td data-sort="{html.escape(item['nombre'])}">{html.escape(item['nombre'])}</td>
+            <td data-sort="{html.escape(item['mercado'])}"><span class="mkt-badge">{html.escape(item['mercado'])}</span></td>
+            <td class="sector-col" data-sort="{html.escape(item['sector'])}">{html.escape(item['sector'])}</td>
+            <td class="num" data-sort="{item['cierre']:.4f}">{item['moneda']} {item['cierre']:,.2f}</td>
+            <td class="num {clase}" data-sort="{item['var_pct']:.4f}"><strong>{signo}{item['var_pct']:.2f}%</strong></td>
             <td class="news-col">{noticia_celda}</td>
         </tr>
         """
 
-    # --- TARJETAS SECTORES ---
-    def render_sectores_grid(lista_sectores: list[dict]) -> str:
+    # --- TARJETAS SECTORES (clickeables hacia la tabla filtrada) ---
+    def render_sectores_grid(lista_sectores: list[dict], mercado_destino: str) -> str:
         if not lista_sectores:
             return '<div class="empty-box">Sin datos sectoriales disponibles.</div>'
         max_abs = max((abs(s["promedio"]) for s in lista_sectores), default=1.0) or 1.0
@@ -646,26 +665,42 @@ def renderizar_html(
             ancho_barra = min(100, int((abs(s["promedio"]) / max_abs) * 100))
             mejor = s["mejor"]
             peor = s["peor"]
+            sec_esc = html.escape(s["sector"])
+            neutras_txt = f' · <span class="muted">{s["neutras"]} sin cambio</span>' if s["neutras"] > 0 else ""
+
+            if s["cantidad"] == 1:
+                extremos_html = f"""
+                <div class="sector-extremes">
+                    <div>Única acción: <strong>{html.escape(mejor['ticker'])}</strong> <span class="{'up' if mejor['val'] >= 0 else 'down'}">({mejor['val']:+.2f}%)</span></div>
+                    <div class="muted">Ver en tabla →</div>
+                </div>
+                """
+            else:
+                extremos_html = f"""
+                <div class="sector-extremes">
+                    <div>🏆 Líder: <strong>{html.escape(mejor['ticker'])}</strong> <span class="{'up' if mejor['val'] >= 0 else 'down'}">({mejor['val']:+.2f}%)</span></div>
+                    <div>📉 Rezagada: <strong>{html.escape(peor['ticker'])}</strong> <span class="{'up' if peor['val'] >= 0 else 'down'}">({peor['val']:+.2f}%)</span></div>
+                </div>
+                """
+
             html_cards += f"""
-            <div class="sector-card {clase}">
+            <div class="sector-card {clase} clickable" onclick="irASector('{mercado_destino}', '{sec_esc}')" title="Clic para ver las acciones de {sec_esc} en la tabla">
                 <div class="card-top">
-                    <span class="sector-title">{html.escape(s['sector'])}</span>
+                    <span class="sector-title">{sec_esc}</span>
                     <span class="pct {clase}">{signo}{s['promedio']:.2f}%</span>
                 </div>
-                <div class="meta">{s['cantidad']} empresas · <span class="up">{s['subas']} suben</span> / <span class="down">{s['bajas']} bajan</span></div>
+                <div class="meta">{s['cantidad']} empresas · <span class="up">{s['subas']} suben</span> / <span class="down">{s['bajas']} bajan</span>{neutras_txt}</div>
                 <div class="bar-track">
                     <div class="bar-fill {clase}" style="width: {ancho_barra}%"></div>
                 </div>
-                <div class="sector-extremes">
-                    <div>🏆 Líder: <strong>{html.escape(mejor['ticker'])}</strong> <span class="{'up' if mejor['var_pct'] >= 0 else 'down'}">({mejor['var_pct']:+.2f}%)</span></div>
-                    <div>📉 Rezagada: <strong>{html.escape(peor['ticker'])}</strong> <span class="{'up' if peor['var_pct'] >= 0 else 'down'}">({peor['var_pct']:+.2f}%)</span></div>
-                </div>
+                {extremos_html}
             </div>
             """
         return html_cards
 
-    sectores_sp_html = render_sectores_grid(sectores_sp)
-    sectores_arg_html = render_sectores_grid(sectores_arg)
+    sectores_sp_hoy_html = render_sectores_grid(sectores_sp_hoy, "sp500")
+    sectores_sp_hist_html = render_sectores_grid(sectores_sp_hist, "sp500")
+    sectores_arg_hoy_html = render_sectores_grid(sectores_arg_hoy, "argentina")
 
     pagina = f"""<!DOCTYPE html>
 <html lang="es">
@@ -693,8 +728,12 @@ def renderizar_html(
   .sub-btn {{ background: transparent; color: var(--muted); border: 1px solid transparent; padding: 8px 14px; border-radius: 7px; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }}
   .sub-btn:hover {{ color: var(--text); background: rgba(255,255,255,0.04); }}
   .sub-btn.active {{ background: #21262d; color: #ffffff; border-color: var(--border); }}
-  .tab-panel, .sub-panel {{ display: none; }}
-  .tab-panel.active, .sub-panel.active {{ display: block; }}
+  .mode-bar {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }}
+  .mode-toggle {{ display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 4px; }}
+  .mode-btn {{ background: transparent; color: var(--muted); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.84rem; font-weight: 600; cursor: pointer; }}
+  .mode-btn.active {{ background: #21262d; color: var(--text); }}
+  .tab-panel, .sub-panel, .sec-mode-panel {{ display: none; }}
+  .tab-panel.active, .sub-panel.active, .sec-mode-panel.active {{ display: block; }}
   header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; }}
   h1 {{ font-size: 1.45rem; margin: 0 0 4px 0; }}
   .subtitle {{ color: var(--muted); font-size: 0.88rem; }}
@@ -704,14 +743,15 @@ def renderizar_html(
   .sp-label {{ font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }}
   .sp-val {{ font-size: 1.25rem; font-weight: 700; }}
   .sp-pts {{ font-size: 0.9rem; color: var(--muted); }}
-  h2 {{ font-size: 1.12rem; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px; }}
   .badge {{ background: #21262d; border: 1px solid var(--border); padding: 1px 8px; border-radius: 10px; font-size: 0.78rem; color: var(--text); }}
   .mkt-badge {{ background: #21262d; color: var(--blue); border: 1px solid var(--border); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; margin-left: 4px; white-space: nowrap; }}
   .vol-badge {{ background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210,153,34,0.4); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }}
   .vol-mini {{ color: var(--amber); font-size: 0.78rem; font-weight: 600; }}
   .alerts-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }}
   .sectors-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }}
-  .alert-card, .sector-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); }}
+  .alert-card, .sector-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); transition: transform 0.12s, border-color 0.12s; }}
+  .sector-card.clickable {{ cursor: pointer; }}
+  .sector-card.clickable:hover {{ transform: translateY(-2px); border-color: #8b949e; }}
   .alert-card.up, .sector-card.up {{ border-left-color: var(--green); background: linear-gradient(135deg, var(--green-bg), var(--card) 60%); }}
   .alert-card.down, .sector-card.down {{ border-left-color: var(--red); background: linear-gradient(135deg, var(--red-bg), var(--card) 60%); }}
   .card-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }}
@@ -740,6 +780,8 @@ def renderizar_html(
   table {{ width: 100%; border-collapse: collapse; font-size: 0.88rem; }}
   th, td {{ padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }}
   th {{ background: #1c2128; color: var(--muted); font-weight: 600; }}
+  th.sortable {{ cursor: pointer; user-select: none; }}
+  th.sortable:hover {{ color: var(--text); }}
   td.num, th.num {{ text-align: right; white-space: nowrap; }}
   tr.row-highlight {{ background: rgba(255, 255, 255, 0.03); }}
   .news-col a {{ color: var(--blue); text-decoration: none; }}
@@ -772,10 +814,10 @@ def renderizar_html(
     </header>
 
     <div class="sub-nav" id="subnav-sp500">
-      <button class="sub-btn active" onclick="cambiarVista('sp500', 'sp-extremos', this)">⚡ Movimientos extremos <span class="badge">{len(movers_6)}</span></button>
-      <button class="sub-btn" onclick="cambiarVista('sp500', 'sp-historico', this)">🏆 Histórico Over / Under <span class="badge">{ruedas_registradas}d</span></button>
-      <button class="sub-btn" onclick="cambiarVista('sp500', 'sp-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_sp)}</span></button>
-      <button class="sub-btn" onclick="cambiarVista('sp500', 'sp-todas', this)">📋 S&amp;P 500 Completo <span class="badge">{len(todos)}</span></button>
+      <button class="sub-btn active" data-target="sp-extremos" onclick="cambiarVista('sp500', 'sp-extremos', this)">⚡ Movimientos extremos <span class="badge">{len(movers_6)}</span></button>
+      <button class="sub-btn" data-target="sp-historico" onclick="cambiarVista('sp500', 'sp-historico', this)">🏆 Histórico Over / Under <span class="badge">{ruedas_registradas}d</span></button>
+      <button class="sub-btn" data-target="sp-sectores" onclick="cambiarVista('sp500', 'sp-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_sp_hoy)}</span></button>
+      <button class="sub-btn" data-target="sp-todas" onclick="cambiarVista('sp500', 'sp-todas', this)">📋 S&amp;P 500 Completo <span class="badge">{len(todos)}</span></button>
     </div>
 
     <div id="sp-extremos" class="sub-panel active">
@@ -785,16 +827,16 @@ def renderizar_html(
     <div id="sp-historico" class="sub-panel">
       <div class="rankings-grid">
         <div class="rank-card">
-          <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum. ({ruedas_registradas} ruedas)</span></div>
+          <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Compuesto ({ruedas_registradas} ruedas)</span></div>
           <table>
-            <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+            <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno Real</th><th class="num">Alpha</th></tr></thead>
             <tbody>{over_html}</tbody>
           </table>
         </div>
         <div class="rank-card">
-          <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum. ({ruedas_registradas} ruedas)</span></div>
+          <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Compuesto ({ruedas_registradas} ruedas)</span></div>
           <table>
-            <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+            <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno Real</th><th class="num">Alpha</th></tr></thead>
             <tbody>{under_html}</tbody>
           </table>
         </div>
@@ -802,7 +844,19 @@ def renderizar_html(
     </div>
 
     <div id="sp-sectores" class="sub-panel">
-      <div class="sectors-grid">{sectores_sp_html}</div>
+      <div class="mode-bar">
+        <span class="subtitle">Hacé clic en un sector para filtrar sus acciones en la tabla completa.</span>
+        <div class="mode-toggle">
+          <button class="mode-btn active" onclick="cambiarModoSector('hoy', this)">📅 Rueda de hoy</button>
+          <button class="mode-btn" onclick="cambiarModoSector('hist', this)">📈 Acumulado ({ruedas_registradas} ruedas)</button>
+        </div>
+      </div>
+      <div id="sec-mode-hoy" class="sec-mode-panel active">
+        <div class="sectors-grid">{sectores_sp_hoy_html}</div>
+      </div>
+      <div id="sec-mode-hist" class="sec-mode-panel">
+        <div class="sectors-grid">{sectores_sp_hist_html}</div>
+      </div>
     </div>
 
     <div id="sp-todas" class="sub-panel">
@@ -820,12 +874,12 @@ def renderizar_html(
         <table id="stocksTableSP">
           <thead>
             <tr>
-              <th>Ticker</th>
-              <th>Empresa</th>
-              <th class="sector-col">Sector</th>
-              <th class="num">Cierre</th>
-              <th class="num">Variación</th>
-              <th class="num">Alpha</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableSP', 0, 'str')">Ticker ⇅</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableSP', 1, 'str')">Empresa ⇅</th>
+              <th class="sector-col sortable" onclick="ordenarTabla('stocksTableSP', 2, 'str')">Sector ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 3, 'num')">Cierre ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 4, 'num')">Variación ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 5, 'num')">Alpha ⇅</th>
               <th>Noticia / Explicación</th>
             </tr>
           </thead>
@@ -852,9 +906,9 @@ def renderizar_html(
     </header>
 
     <div class="sub-nav" id="subnav-argentina">
-      <button class="sub-btn active" onclick="cambiarVista('argentina', 'arg-extremos', this)">⚡ Movimientos destacados (±5%) <span class="badge">{len(movers_arg)}</span></button>
-      <button class="sub-btn" onclick="cambiarVista('argentina', 'arg-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_arg)}</span></button>
-      <button class="sub-btn" onclick="cambiarVista('argentina', 'arg-todas', this)">📋 ADRs &amp; Merval Completo <span class="badge">{len(todos_arg)}</span></button>
+      <button class="sub-btn active" data-target="arg-extremos" onclick="cambiarVista('argentina', 'arg-extremos', this)">⚡ Movimientos destacados (±5%) <span class="badge">{len(movers_arg)}</span></button>
+      <button class="sub-btn" data-target="arg-sectores" onclick="cambiarVista('argentina', 'arg-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_arg_hoy)}</span></button>
+      <button class="sub-btn" data-target="arg-todas" onclick="cambiarVista('argentina', 'arg-todas', this)">📋 ADRs &amp; Merval Completo <span class="badge">{len(todos_arg)}</span></button>
     </div>
 
     <div id="arg-extremos" class="sub-panel active">
@@ -862,7 +916,10 @@ def renderizar_html(
     </div>
 
     <div id="arg-sectores" class="sub-panel">
-      <div class="sectors-grid">{sectores_arg_html}</div>
+      <div class="mode-bar">
+        <span class="subtitle">Hacé clic en un sector para filtrar sus acciones en la tabla completa.</span>
+      </div>
+      <div class="sectors-grid">{sectores_arg_hoy_html}</div>
     </div>
 
     <div id="arg-todas" class="sub-panel">
@@ -884,12 +941,12 @@ def renderizar_html(
         <table id="stocksTableARG">
           <thead>
             <tr>
-              <th>Ticker</th>
-              <th>Empresa</th>
-              <th>Mercado</th>
-              <th class="sector-col">Sector</th>
-              <th class="num">Cierre</th>
-              <th class="num">Variación</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 0, 'str')">Ticker ⇅</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 1, 'str')">Empresa ⇅</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 2, 'str')">Mercado ⇅</th>
+              <th class="sector-col sortable" onclick="ordenarTabla('stocksTableARG', 3, 'str')">Sector ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableARG', 4, 'num')">Cierre ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableARG', 5, 'num')">Variación ⇅</th>
               <th>Noticia / Explicación</th>
             </tr>
           </thead>
@@ -913,7 +970,56 @@ function cambiarVista(mercado, panelId, btn) {{
   contenedor.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
   contenedor.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(panelId).classList.add('active');
+  if (btn) {{
+    btn.classList.add('active');
+  }} else {{
+    const targetBtn = contenedor.querySelector('.sub-btn[data-target="' + panelId + '"]');
+    if (targetBtn) targetBtn.classList.add('active');
+  }}
+}}
+
+function cambiarModoSector(modo, btn) {{
+  document.querySelectorAll('.sec-mode-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-mode-' + modo).classList.add('active');
   btn.classList.add('active');
+}}
+
+function irASector(mercado, sector) {{
+  if (mercado === 'sp500') {{
+    cambiarVista('sp500', 'sp-todas', null);
+    const inp = document.getElementById('searchSP');
+    inp.value = sector;
+    document.getElementById('filterModeSP').value = 'all';
+    filtrarSP();
+  }} else {{
+    cambiarVista('argentina', 'arg-todas', null);
+    const inp = document.getElementById('searchARG');
+    inp.value = sector;
+    document.getElementById('filterMktARG').value = 'all';
+    document.getElementById('filterDirARG').value = 'all';
+    filtrarARG();
+  }}
+}}
+
+const sortState = {{}};
+function ordenarTabla(tableId, colIdx, tipo) {{
+  const table = document.getElementById(tableId);
+  const tbody = table.querySelector('tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  const key = tableId + '_' + colIdx;
+  const asc = !sortState[key];
+  sortState[key] = asc;
+
+  rows.sort((a, b) => {{
+    const va = a.children[colIdx].getAttribute('data-sort') || a.children[colIdx].innerText.trim();
+    const vb = b.children[colIdx].getAttribute('data-sort') || b.children[colIdx].innerText.trim();
+    if (tipo === 'num') {{
+      return asc ? (parseFloat(va) - parseFloat(vb)) : (parseFloat(vb) - parseFloat(va));
+    }}
+    return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+  }});
+  rows.forEach(r => tbody.appendChild(r));
 }}
 
 function filtrarSP() {{
