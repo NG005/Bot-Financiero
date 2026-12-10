@@ -28,7 +28,6 @@ HEADERS_WEB = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-# Búsquedas dirigidas vía Google News RSS (acotadas a últimos 4 días)
 QUERIES_GOOGLE_NEWS = [
     '("FIUBA" OR "Facultad de Ingeniería" UBA) (proyecto OR competencia OR club OR robótica OR aeroespacial OR intercambio OR beca OR charla OR seminario) when:4d',
     '("Centro Argentino de Ingenieros" OR "CAI") (ingeniería OR evento OR congreso OR charla OR visita OR premio) when:4d',
@@ -36,7 +35,6 @@ QUERIES_GOOGLE_NEWS = [
     '("visita a planta" OR "visita técnica" OR "recorrida técnica" OR "charla técnica") ("ingeniería" OR "FIUBA" OR "UBA" OR "CAI") when:4d',
 ]
 
-# Sitios institucionales a raspar directamente
 SITIOS_DIRECTOS = [
     {"nombre": "FIUBA Noticias", "url": "https://www.fi.uba.ar/noticias", "base": "https://www.fi.uba.ar"},
     {"nombre": "FIUBA Internacionales", "url": "https://www.fi.uba.ar/investigacion/relaciones-internacionales", "base": "https://www.fi.uba.ar"},
@@ -44,9 +42,11 @@ SITIOS_DIRECTOS = [
     {"nombre": "CAI Noticias", "url": "https://cai.org.ar/noticias/", "base": "https://cai.org.ar"},
 ]
 
+
 def utc_now_str(delta_days: int = 0) -> str:
     dt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=delta_days)
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 
 def inicializar_db():
     conn = sqlite3.connect(DB_PATH)
@@ -138,7 +138,6 @@ def recolectar_sitios_institucionales() -> list[dict]:
                     continue
                 enlaces_vistos.add(url_completa)
 
-                # Buscar contexto cercano (párrafo o tarjeta contenedora)
                 contenedor = a.find_parent(["article", "div", "li"])
                 contexto = contenedor.get_text(" ", strip=True)[:300] if contenedor else texto
 
@@ -169,7 +168,7 @@ def curar_con_gemini(candidatas: list[dict]) -> list[dict]:
         for idx, c in enumerate(candidatas)
     ]
 
-   prompt = f"""Sos un curador de oportunidades y novedades para un estudiante de ingeniería de la FIUBA (UBA, Argentina).
+    prompt = f"""Sos un curador de oportunidades y novedades para un estudiante de ingeniería de la FIUBA (UBA, Argentina).
 Evaluá la siguiente lista de noticias/avisos y seleccioná ÚNICAMENTE los que encajen con alguno de estos 5 ejes:
 1. "Clubes & Proyectos" -> Clubes estudiantiles, competencias, equipos de desarrollo (robótica, cohetería, racing, aeroespacial, IEEE, hackathons, proyectos FIUBA).
 2. "CAI & Ingeniería" -> Eventos, charlas técnicas, seminarios abiertos, jornadas departamentales, congresos o premios del Centro Argentino de Ingenieros (CAI) o ingeniería argentina.
@@ -237,12 +236,12 @@ def enviar_telegram(noticias: list[dict]):
     iconos = {
         "Clubes & Proyectos": "🛠️",
         "CAI & Ingeniería": "🏛️",
-        "Ferias de Empleo": "💼",
+        "Ferias & Pasantías": "💼",
         "Visitas a Plantas": "🏭",
         "Intercambios & Becas": "✈️",
     }
 
-    ahora_ar = (datetime.datetime.utcnow() - datetime.timedelta(hours=3)).strftime("%d/%m %H:%M")
+    ahora_ar = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime("%d/%m %H:%M")
     lineas = [f"🎓 <b>Radar FIUBA &amp; Ingeniería · {ahora_ar}</b>\n"]
 
     for n in noticias:
@@ -259,7 +258,6 @@ def enviar_telegram(noticias: list[dict]):
         )
 
     mensaje = "\n".join(lineas)
-    # Telegram admite hasta 4096 caracteres por mensaje
     if len(mensaje) > 4000:
         mensaje = mensaje[:3990] + "\n..."
 
@@ -285,7 +283,6 @@ def main():
     vistas = obtener_ids_vistos()
 
     recolectadas = recolectar_google_news() + recolectar_sitios_institucionales()
-    # Deduplicar dentro de la misma corrida
     unicas = {}
     for item in recolectadas:
         if item["id"] not in vistas and item["id"] not in unicas:
@@ -297,7 +294,6 @@ def main():
     if not nuevas:
         return
 
-    # Limitamos a 35 candidatas por corrida para mantener el prompt liviano
     lote = nuevas[:35]
     seleccionadas = curar_con_gemini(lote)
     logging.info(f"FIUBA | Curaduría Gemini: {len(seleccionadas)} relevantes de {len(lote)}")
@@ -305,7 +301,6 @@ def main():
     if seleccionadas:
         enviar_telegram(seleccionadas)
 
-    # Guardamos todo el lote evaluado como visto para no re-evaluar ruido en la próxima corrida
     guardar_vistas(lote)
 
 
