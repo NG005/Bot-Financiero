@@ -22,7 +22,7 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
 MODELO_PRINCIPAL = "gemini-3.8-flash"
-MODELO_FALLBACK = "gemini-3.8-flash-lite"
+MODELO_FALLBACK = "gemini-3.5-flash-lite"
 
 HEADERS_WEB = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -222,11 +222,11 @@ Candidatas:
                             "url": orig["url"],
                             "fuente": orig["fuente"],
                         })
-                return resultado
+                return resultado, True
             except Exception as e:
                 logging.warning(f"Gemini ({modelo}) intento {intento} falló: {e}")
                 time.sleep(5)
-    return []
+    return [], False
 
 
 def enviar_telegram(noticias: list[dict]):
@@ -295,14 +295,14 @@ def main():
         return
 
     lote = nuevas[:35]
-    seleccionadas = curar_con_gemini(lote)
+    seleccionadas, exito_api = curar_con_gemini(lote)
     logging.info(f"FIUBA | Curaduría Gemini: {len(seleccionadas)} relevantes de {len(lote)}")
 
     if seleccionadas:
         enviar_telegram(seleccionadas)
 
-    guardar_vistas(lote)
-
+    if exito_api:
+        guardar_vistas(lote)
 
 if __name__ == "__main__":
     main()
