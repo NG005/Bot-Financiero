@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Radar S&P 500 · Movers &amp; Alpha</title>
+<title>Radar Mercados · S&amp;P 500 &amp; Argentina</title>
 <style>
   :root {
     --bg: #0d1117; --card: #161b22; --border: #30363d;
@@ -11,10 +11,17 @@
     --green: #3fb950; --green-bg: rgba(63,185,80,0.12);
     --red: #f85149; --red-bg: rgba(248,81,73,0.12);
     --amber: #d29922; --amber-bg: rgba(210,153,34,0.15);
+    --blue: #58a6ff;
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
   .container { max-width: 1200px; margin: 0 auto; }
+  .tabs-bar { display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 9px 18px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .tab-btn:hover { color: var(--text); border-color: #8b949e; }
+  .tab-btn.active { background: #1f6feb; color: #ffffff; border-color: #388bfd; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
   header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 24px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px 0; }
   .subtitle { color: var(--muted); font-size: 0.88rem; }
@@ -26,6 +33,7 @@
   .sp-pts { font-size: 0.9rem; color: var(--muted); }
   h2 { font-size: 1.12rem; margin: 0 0 14px 0; display: flex; align-items: center; gap: 8px; }
   .badge { background: #21262d; border: 1px solid var(--border); padding: 2px 10px; border-radius: 12px; font-size: 0.82rem; }
+  .mkt-badge { background: #21262d; color: var(--blue); border: 1px solid var(--border); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; margin-left: 4px; white-space: nowrap; }
   .vol-badge { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210,153,34,0.4); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
   .vol-mini { color: var(--amber); font-size: 0.78rem; font-weight: 600; }
   .alerts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin-bottom: 32px; }
@@ -41,7 +49,7 @@
   .company { font-weight: 500; margin-bottom: 4px; }
   .sub-company { font-size: 0.78rem; color: var(--muted); }
   .meta { color: var(--muted); font-size: 0.8rem; }
-  .news-pill { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: #58a6ff; text-decoration: none; font-size: 0.82rem; line-height: 1.35; }
+  .news-pill { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--blue); text-decoration: none; font-size: 0.82rem; line-height: 1.35; }
   .news-pill:hover { text-decoration: underline; }
   .empty-box { background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; color: var(--muted); margin-bottom: 28px; }
   .rankings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 32px; }
@@ -56,29 +64,36 @@
   th { background: #1c2128; color: var(--muted); font-weight: 600; }
   td.num, th.num { text-align: right; white-space: nowrap; }
   tr.row-highlight { background: rgba(255, 255, 255, 0.03); }
-  .news-col a { color: #58a6ff; text-decoration: none; }
+  .news-col a { color: var(--blue); text-decoration: none; }
   .news-col a:hover { text-decoration: underline; }
   @media (max-width: 760px) { .sector-col { display: none; } }
 </style>
 </head>
 <body>
 <div class="container">
-  <header>
-    <div>
-      <h1>Radar S&amp;P 500 · Movimientos &amp; Alpha</h1>
-      <div class="subtitle">Rueda: <strong>2026-12-09</strong> · Actualizado: 10/12/2026 06:52 ART</div>
-    </div>
-    <div class="sp500-pill up">
-      <div>
-        <div class="sp-label">Benchmark S&amp;P 500</div>
-        <div class="sp-pts">7,258.07 pts</div>
-      </div>
-      <div class="sp-val up">+0.01%</div>
-    </div>
-  </header>
+  <nav class="tabs-bar">
+    <button class="tab-btn active" onclick="cambiarTab('sp500', this)">🇺🇸 S&amp;P 500</button>
+    <button class="tab-btn" onclick="cambiarTab('argentina', this)">🇦🇷 Argentina (ADRs &amp; Merval)</button>
+  </nav>
 
-  <h2>Movimientos extremos (±6% o más) <span class="badge">8</span></h2>
-  <div class="alerts-grid">
+  <!-- SOLAPA 1: S&P 500 -->
+  <section id="tab-sp500" class="tab-panel active">
+    <header>
+      <div>
+        <h1>Radar S&amp;P 500 · Movimientos &amp; Alpha</h1>
+        <div class="subtitle">Rueda: <strong>2026-12-09</strong> · Actualizado: 10/12/2026 11:27 ART</div>
+      </div>
+      <div class="sp500-pill up">
+        <div>
+          <div class="sp-label">Benchmark S&amp;P 500</div>
+          <div class="sp-pts">7,258.07 pts</div>
+        </div>
+        <div class="sp-val up">+0.01%</div>
+      </div>
+    </header>
+
+    <h2>Movimientos extremos (±6% o más) <span class="badge">8</span></h2>
+    <div class="alerts-grid">
             <div class="alert-card up">
                 <div class="card-top">
                     <div>
@@ -102,7 +117,7 @@
                 </div>
                 <div class="company">Synopsys</div>
                 <div class="meta">Cierre: US$ 457.33 · Alpha: +8.92% · Information Technology</div>
-                <a class="news-pill" href="https://news.google.com/rss/articles/CBMimgFBVV95cUxQNDR0TkhCVnp6RkMxZW9RNThXdm1UTl94NUN1b3VKdm9wX1ZNQXhNTGk3LVBQZ1Y2NGFWYm11MHUybC02Q2lCRXRucmNqc0hUbkV2YzZkc0VMdGNOdnBTY0VYeVN0LXllTGJwQ3JsbHdpcVk4alFwUVk4NnVXX0V2VFl0ckZpdVdERk8tLXd0dnNQVl9xQW1BT2FR?oc=5" target="_blank">📰 Synopsys Stock Is Still 31% Below Its Record After a Blowout Quarter. Is It a Buy? (Yahoo Finance)</a>
+                <a class="news-pill" href="https://news.google.com/rss/articles/CBMimgFBVV95cUxQR01GckJHdDVneVhfaFZ0UE9YekV5VnhleTlnS2sxXzBtREU1OXc3N0FIcERmQjlrbE5GNVJxSGFQN3NkV05RY2hTOXZraVluazctVm9jRjA1dkFtMDV1M3pQNVVRRWhJbFVvVXl4Mk9KY1NhMlp2VHplMUtwSXppUnZYa2gzTXRlcm1fbXRRb1M5blRrQ25sVDZn?oc=5" target="_blank">📰 Synopsys: 3 Key Takeaways for Long-Term Investors (Yahoo Finance)</a>
             </div>
             
             <div class="alert-card up">
@@ -141,7 +156,7 @@
                 </div>
                 <div class="company">Chipotle Mexican Grill</div>
                 <div class="meta">Cierre: US$ 40.80 · Alpha: +6.93% · Consumer Discretionary</div>
-                <a class="news-pill" href="https://news.google.com/rss/articles/CBMiUEFVX3lxTE1oYmxmajZsbjAzVkxfMmFDLWJEc3h5NE5vSktwYzNaR2IyUFRsVWhQTGdpdENURGhTTWdGdllJc2hhVVlBanBBSU9zcUxKZ1o3?oc=5" target="_blank">📰 Chipotle Mexican Grill, Inc. (CMG) Stock Price, News, Quote &amp; History (Yahoo! Finance Canada)</a>
+                <a class="news-pill" href="https://news.google.com/rss/articles/CBMinAFBVV95cUxPTFM5WWpLa3ZjbTRHdnpMa0M0SkhuUHpPUFcydW1xREpDOHJvQVByV25Kd2xUVzFRZjRpaERScjM5NTBkWlotT25LOGk2RGticTJMQUtjV2lwck8yejBwYjNRNjRfWHNnQzFhamxhSkVWaUhmTmpNWmtQS0llc0J4WHVqdjNVUTBjM3k1RWN2V3htTGlHU1otd3VaY1Y?oc=5" target="_blank">📰 What Does Chipotle Mexican Grill (CMG) Owing $83 Million Mean For Investors? (Yahoo Finance)</a>
             </div>
             
             <div class="alert-card up">
@@ -167,7 +182,7 @@
                 </div>
                 <div class="company">Okta, Inc.</div>
                 <div class="meta">Cierre: US$ 208.56 · Alpha: -6.69% · Information Technology</div>
-                <a class="news-pill" href="https://news.google.com/rss/articles/CBMiUkFVX3lxTE5tSXM5MUo3UDhaMXBIZWx2Nnl5RE9RNDM1YkJuOExNQ2VKQTB6MUJBZ2NnbkFFTV9iYnNhQ09pY0NSWnk2NFo0RGNXSGZtX3Fwanc?oc=5" target="_blank">📰 Okta, Inc. (OKTA) stock price, news, quote and history (Yahoo Finance UK)</a>
+                <a class="news-pill" href="https://news.google.com/rss/articles/CBMilwFBVV95cUxNOFo2OTdmSmw4S0RKOEtpckdmZlBSQ0JRWmRkSFRaNFVSR3hqdjBudTZMcTdsTDVhR1ByRkFXVmhNZ1prZUZjQnhGRXFZTFFLbHQtNmRCTHNZZFhzOUhWTFo3Q2g3QVZpbnZiem5VVDI3cXRVZW9LdENmdjQ4M3lpNUFlaUVOTUVjM1dWN0Qwb1NCMGREdUk0?oc=5" target="_blank">📰 Okta (OKTA) Stock Looks Above Fair Value On Cash Flow (Yahoo Finance)</a>
             </div>
             
             <div class="alert-card down">
@@ -184,13 +199,13 @@
             </div>
             </div>
 
-  <h2>Histórico Over / Under Performers <span class="badge">Acumulado 4 rueda(s)</span></h2>
-  <div class="rankings-grid">
-    <div class="rank-card">
-      <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
-      <table>
-        <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
-        <tbody>
+    <h2>Histórico Over / Under Performers <span class="badge">Acumulado 4 rueda(s)</span></h2>
+    <div class="rankings-grid">
+      <div class="rank-card">
+        <div class="rank-header"><span class="up">🚀 Top Overperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
+        <table>
+          <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+          <tbody>
             <tr>
                 <td class="num muted">1</td>
                 <td><strong>CHTR</strong> <span class="vol-mini">⚡2x</span><div class="sub-company">Charter Communications</div></td>
@@ -261,13 +276,13 @@
                 <td class="num up"><strong>+10.63%</strong></td>
             </tr>
             </tbody>
-      </table>
-    </div>
-    <div class="rank-card">
-      <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
-      <table>
-        <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
-        <tbody>
+        </table>
+      </div>
+      <div class="rank-card">
+        <div class="rank-header"><span class="down">🔻 Top Underperformers vs S&amp;P 500</span><span class="muted">Alpha acum.</span></div>
+        <table>
+          <thead><tr><th class="num">#</th><th>Acción</th><th class="num">Retorno</th><th class="num">Alpha</th></tr></thead>
+          <tbody>
             <tr>
                 <td class="num muted">1</td>
                 <td><strong>TSLA</strong><div class="sub-company">Tesla, Inc.</div></td>
@@ -338,36 +353,36 @@
                 <td class="num down"><strong>-7.94%</strong></td>
             </tr>
             </tbody>
-      </table>
+        </table>
+      </div>
     </div>
-  </div>
 
-  <h2>Todas las acciones del S&amp;P 500 <span class="badge">503</span></h2>
-  <div class="controls">
-    <input type="text" id="search" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrar()">
-    <select id="filterMode" onchange="filtrar()">
-      <option value="all">Todas (503)</option>
-      <option value="up">Solo subas (&gt; 0%)</option>
-      <option value="down">Solo bajas (&lt; 0%)</option>
-      <option value="ext">Solo ±6% o más (8)</option>
-      <option value="vol">Solo volátiles (⚡ 2x o más)</option>
-    </select>
-  </div>
+    <h2>Todas las acciones del S&amp;P 500 <span class="badge">503</span></h2>
+    <div class="controls">
+      <input type="text" id="searchSP" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarSP()">
+      <select id="filterModeSP" onchange="filtrarSP()">
+        <option value="all">Todas (503)</option>
+        <option value="up">Solo subas (&gt; 0%)</option>
+        <option value="down">Solo bajas (&lt; 0%)</option>
+        <option value="ext">Solo ±6% o más (8)</option>
+        <option value="vol">Solo volátiles (⚡ 2x o más)</option>
+      </select>
+    </div>
 
-  <div class="table-wrap">
-    <table id="stocksTable">
-      <thead>
-        <tr>
-          <th>Ticker</th>
-          <th>Empresa</th>
-          <th class="sector-col">Sector</th>
-          <th class="num">Cierre</th>
-          <th class="num">Variación</th>
-          <th class="num">Alpha</th>
-          <th>Noticia / Explicación</th>
-        </tr>
-      </thead>
-      <tbody>
+    <div class="table-wrap">
+      <table id="stocksTableSP">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Empresa</th>
+            <th class="sector-col">Sector</th>
+            <th class="num">Cierre</th>
+            <th class="num">Variación</th>
+            <th class="num">Alpha</th>
+            <th>Noticia / Explicación</th>
+          </tr>
+        </thead>
+        <tbody>
         <tr class="row-highlight" data-change="11.1148" data-vol="2">
             <td><strong>MU</strong> <span class="vol-mini" title="Volátil (2x)">⚡2x</span></td>
             <td>Micron Technology</td>
@@ -385,7 +400,7 @@
             <td class="num">US$ 457.33</td>
             <td class="num up"><strong>+8.94%</strong></td>
             <td class="num up">+8.92%</td>
-            <td class="news-col"><a href="https://news.google.com/rss/articles/CBMimgFBVV95cUxQNDR0TkhCVnp6RkMxZW9RNThXdm1UTl94NUN1b3VKdm9wX1ZNQXhNTGk3LVBQZ1Y2NGFWYm11MHUybC02Q2lCRXRucmNqc0hUbkV2YzZkc0VMdGNOdnBTY0VYeVN0LXllTGJwQ3JsbHdpcVk4alFwUVk4NnVXX0V2VFl0ckZpdVdERk8tLXd0dnNQVl9xQW1BT2FR?oc=5" target="_blank">Synopsys Stock Is Still 31% Below Its Record After a Blowout Quarter. Is It a Buy? (Yahoo Finance)</a></td>
+            <td class="news-col"><a href="https://news.google.com/rss/articles/CBMimgFBVV95cUxQR01GckJHdDVneVhfaFZ0UE9YekV5VnhleTlnS2sxXzBtREU1OXc3N0FIcERmQjlrbE5GNVJxSGFQN3NkV05RY2hTOXZraVluazctVm9jRjA1dkFtMDV1M3pQNVVRRWhJbFVvVXl4Mk9KY1NhMlp2VHplMUtwSXppUnZYa2gzTXRlcm1fbXRRb1M5blRrQ25sVDZn?oc=5" target="_blank">Synopsys: 3 Key Takeaways for Long-Term Investors (Yahoo Finance)</a></td>
         </tr>
         
         <tr class="row-highlight" data-change="8.8375" data-vol="3">
@@ -415,7 +430,7 @@
             <td class="num">US$ 40.80</td>
             <td class="num up"><strong>+6.95%</strong></td>
             <td class="num up">+6.93%</td>
-            <td class="news-col"><a href="https://news.google.com/rss/articles/CBMiUEFVX3lxTE1oYmxmajZsbjAzVkxfMmFDLWJEc3h5NE5vSktwYzNaR2IyUFRsVWhQTGdpdENURGhTTWdGdllJc2hhVVlBanBBSU9zcUxKZ1o3?oc=5" target="_blank">Chipotle Mexican Grill, Inc. (CMG) Stock Price, News, Quote &amp; History (Yahoo! Finance Canada)</a></td>
+            <td class="news-col"><a href="https://news.google.com/rss/articles/CBMinAFBVV95cUxPTFM5WWpLa3ZjbTRHdnpMa0M0SkhuUHpPUFcydW1xREpDOHJvQVByV25Kd2xUVzFRZjRpaERScjM5NTBkWlotT25LOGk2RGticTJMQUtjV2lwck8yejBwYjNRNjRfWHNnQzFhamxhSkVWaUhmTmpNWmtQS0llc0J4WHVqdjNVUTBjM3k1RWN2V3htTGlHU1otd3VaY1Y?oc=5" target="_blank">What Does Chipotle Mexican Grill (CMG) Owing $83 Million Mean For Investors? (Yahoo Finance)</a></td>
         </tr>
         
         <tr class="row-highlight" data-change="6.8487" data-vol="1">
@@ -5395,18 +5410,459 @@
             <td class="num">US$ 208.56</td>
             <td class="num down"><strong>-6.67%</strong></td>
             <td class="num down">-6.69%</td>
-            <td class="news-col"><a href="https://news.google.com/rss/articles/CBMiUkFVX3lxTE5tSXM5MUo3UDhaMXBIZWx2Nnl5RE9RNDM1YkJuOExNQ2VKQTB6MUJBZ2NnbkFFTV9iYnNhQ09pY0NSWnk2NFo0RGNXSGZtX3Fwanc?oc=5" target="_blank">Okta, Inc. (OKTA) stock price, news, quote and history (Yahoo Finance UK)</a></td>
+            <td class="news-col"><a href="https://news.google.com/rss/articles/CBMilwFBVV95cUxNOFo2OTdmSmw4S0RKOEtpckdmZlBSQ0JRWmRkSFRaNFVSR3hqdjBudTZMcTdsTDVhR1ByRkFXVmhNZ1prZUZjQnhGRXFZTFFLbHQtNmRCTHNZZFhzOUhWTFo3Q2g3QVZpbnZiem5VVDI3cXRVZW9LdENmdjQ4M3lpNUFlaUVOTUVjM1dWN0Qwb1NCMGREdUk0?oc=5" target="_blank">Okta (OKTA) Stock Looks Above Fair Value On Cash Flow (Yahoo Finance)</a></td>
         </tr>
         </tbody>
-    </table>
-  </div>
+      </table>
+    </div>
+  </section>
+
+  <!-- SOLAPA 2: ARGENTINA -->
+  <section id="tab-argentina" class="tab-panel">
+    <header>
+      <div>
+        <h1>Radar Argentina · ADRs &amp; Panel Merval</h1>
+        <div class="subtitle">Rueda: <strong>2026-12-09</strong> · Actualizado: 10/12/2026 11:27 ART</div>
+      </div>
+      <div class="sp500-pill up">
+        <div>
+          <div class="sp-label">Índice S&amp;P Merval</div>
+          <div class="sp-pts">0 pts</div>
+        </div>
+        <div class="sp-val up">+0.00%</div>
+      </div>
+    </header>
+
+    <h2>Movimientos destacados (±5% o más) <span class="badge">0</span></h2>
+    <div class="alerts-grid"><div class="empty-box">Ningún ADR ni acción líder del Merval varió ±5% o más en la última rueda.</div></div>
+
+    <h2>ADRs en Wall Street y Panel Líder Merval <span class="badge">38</span></h2>
+    <div class="controls">
+      <input type="text" id="searchARG" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarARG()">
+      <select id="filterMktARG" onchange="filtrarARG()">
+        <option value="all">Todos los mercados (38)</option>
+        <option value="adr">Solo ADRs (USD)</option>
+        <option value="merval">Solo Merval Local (ARS)</option>
+      </select>
+      <select id="filterDirARG" onchange="filtrarARG()">
+        <option value="all">Subas y bajas</option>
+        <option value="up">Solo subas (&gt; 0%)</option>
+        <option value="down">Solo bajas (&lt; 0%)</option>
+        <option value="ext">Solo ±5% o más (0)</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table id="stocksTableARG">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Empresa</th>
+            <th>Mercado</th>
+            <th class="sector-col">Sector</th>
+            <th class="num">Cierre</th>
+            <th class="num">Variación</th>
+            <th>Noticia / Explicación</th>
+          </tr>
+        </thead>
+        <tbody>
+        <tr class="" data-change="3.8651" data-mkt="adr">
+            <td><strong>EDN</strong></td>
+            <td>Edenor (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">US$ 12.63</td>
+            <td class="num up"><strong>+3.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="3.3931" data-mkt="adr">
+            <td><strong>TGS</strong></td>
+            <td>Transportadora de Gas del Sur (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">US$ 21.33</td>
+            <td class="num up"><strong>+3.39%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.8635" data-mkt="adr">
+            <td><strong>VIST</strong></td>
+            <td>Vista Energy (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">US$ 50.65</td>
+            <td class="num up"><strong>+2.86%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.8444" data-mkt="adr">
+            <td><strong>IRS</strong></td>
+            <td>IRSA (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">US$ 11.57</td>
+            <td class="num up"><strong>+2.84%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.7691" data-mkt="adr">
+            <td><strong>PAM</strong></td>
+            <td>Pampa Energía (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">US$ 62.35</td>
+            <td class="num up"><strong>+2.77%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.3341" data-mkt="adr">
+            <td><strong>YPF</strong></td>
+            <td>YPF S.A. (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">US$ 33.32</td>
+            <td class="num up"><strong>+2.33%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.0962" data-mkt="adr">
+            <td><strong>CRESY</strong></td>
+            <td>Cresud (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Agro &amp; Real Estate</td>
+            <td class="num">US$ 8.28</td>
+            <td class="num up"><strong>+2.10%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="2.0790" data-mkt="adr">
+            <td><strong>SUPV</strong></td>
+            <td>Grupo Supervielle (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">US$ 4.91</td>
+            <td class="num up"><strong>+2.08%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7713" data-mkt="adr">
+            <td><strong>BMA</strong></td>
+            <td>Banco Macro (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">US$ 52.86</td>
+            <td class="num up"><strong>+1.77%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.7544" data-mkt="adr">
+            <td><strong>GGAL</strong></td>
+            <td>Grupo Financiero Galicia (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">US$ 27.26</td>
+            <td class="num up"><strong>+1.75%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="1.4815" data-mkt="adr">
+            <td><strong>LOMA</strong></td>
+            <td>Loma Negra (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Materiales</td>
+            <td class="num">US$ 9.59</td>
+            <td class="num up"><strong>+1.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8763" data-mkt="adr">
+            <td><strong>TEO</strong></td>
+            <td>Telecom Argentina (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Telecom</td>
+            <td class="num">US$ 10.36</td>
+            <td class="num up"><strong>+0.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.8621" data-mkt="adr">
+            <td><strong>CEPU</strong></td>
+            <td>Central Puerto (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">US$ 10.53</td>
+            <td class="num up"><strong>+0.86%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.5821" data-mkt="adr">
+            <td><strong>BBAR</strong></td>
+            <td>BBVA Argentina (ADR)</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">US$ 8.64</td>
+            <td class="num up"><strong>+0.58%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0000" data-mkt="merval">
+            <td><strong>TGSU2.BA</strong></td>
+            <td>Transportadora de Gas del Sur</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">ARS $ 7,415.00</td>
+            <td class="num up"><strong>+0.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="0.0000" data-mkt="merval">
+            <td><strong>IRSA.BA</strong></td>
+            <td>IRSA</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Real Estate</td>
+            <td class="num">ARS $ 2,015.00</td>
+            <td class="num up"><strong>+0.00%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.1146" data-mkt="merval">
+            <td><strong>PAMP.BA</strong></td>
+            <td>Pampa Energía</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">ARS $ 4,357.50</td>
+            <td class="num down"><strong>-0.11%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.2857" data-mkt="merval">
+            <td><strong>MIRG.BA</strong></td>
+            <td>Mirgor</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Industria &amp; Tech</td>
+            <td class="num">ARS $ 1,745.00</td>
+            <td class="num down"><strong>-0.29%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3422" data-mkt="merval">
+            <td><strong>YPFD.BA</strong></td>
+            <td>YPF S.A.</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">ARS $ 5,825.00</td>
+            <td class="num down"><strong>-0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.3429" data-mkt="merval">
+            <td><strong>CRES.BA</strong></td>
+            <td>Cresud</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Agro &amp; Real Estate</td>
+            <td class="num">ARS $ 1,453.00</td>
+            <td class="num down"><strong>-0.34%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.4836" data-mkt="merval">
+            <td><strong>VALO.BA</strong></td>
+            <td>Grupo Financiero Valores</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Financiero</td>
+            <td class="num">ARS $ 514.50</td>
+            <td class="num down"><strong>-0.48%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.6478" data-mkt="merval">
+            <td><strong>ALUA.BA</strong></td>
+            <td>Aluar Aluminio Argentino</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Materiales</td>
+            <td class="num">ARS $ 843.50</td>
+            <td class="num down"><strong>-0.65%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.7007" data-mkt="merval">
+            <td><strong>COME.BA</strong></td>
+            <td>Sociedad Comercial del Plata</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Holding</td>
+            <td class="num">ARS $ 35.43</td>
+            <td class="num down"><strong>-0.70%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8689" data-mkt="merval">
+            <td><strong>TXAR.BA</strong></td>
+            <td>Ternium Argentina</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Materiales</td>
+            <td class="num">ARS $ 684.50</td>
+            <td class="num down"><strong>-0.87%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.8820" data-mkt="merval">
+            <td><strong>BYMA.BA</strong></td>
+            <td>Bolsas y Mercados Argentinos</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Financiero</td>
+            <td class="num">ARS $ 224.75</td>
+            <td class="num down"><strong>-0.88%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-0.9174" data-mkt="merval">
+            <td><strong>TGNO4.BA</strong></td>
+            <td>Transportadora de Gas del Norte</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">ARS $ 2,700.00</td>
+            <td class="num down"><strong>-0.92%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.0924" data-mkt="merval">
+            <td><strong>BBAR.BA</strong></td>
+            <td>BBVA Argentina</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">ARS $ 4,980.00</td>
+            <td class="num down"><strong>-1.09%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1315" data-mkt="merval">
+            <td><strong>BMA.BA</strong></td>
+            <td>Banco Macro</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">ARS $ 9,175.00</td>
+            <td class="num down"><strong>-1.13%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1574" data-mkt="adr">
+            <td><strong>MELI</strong></td>
+            <td>MercadoLibre</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Tech &amp; E-Commerce</td>
+            <td class="num">US$ 1,462.01</td>
+            <td class="num down"><strong>-1.16%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.1905" data-mkt="adr">
+            <td><strong>BIOX</strong></td>
+            <td>Bioceres Crop Solutions</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">AgroTech</td>
+            <td class="num">US$ 0.17</td>
+            <td class="num down"><strong>-1.19%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.2431" data-mkt="merval">
+            <td><strong>TECO2.BA</strong></td>
+            <td>Telecom Argentina</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Telecom</td>
+            <td class="num">ARS $ 3,575.00</td>
+            <td class="num down"><strong>-1.24%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.3072" data-mkt="merval">
+            <td><strong>CEPU.BA</strong></td>
+            <td>Central Puerto</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Energía</td>
+            <td class="num">ARS $ 1,812.00</td>
+            <td class="num down"><strong>-1.31%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.3096" data-mkt="merval">
+            <td><strong>GGAL.BA</strong></td>
+            <td>Grupo Financiero Galicia</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">ARS $ 4,710.00</td>
+            <td class="num down"><strong>-1.31%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.3970" data-mkt="merval">
+            <td><strong>SUPV.BA</strong></td>
+            <td>Grupo Supervielle</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Bancos</td>
+            <td class="num">ARS $ 1,694.00</td>
+            <td class="num down"><strong>-1.40%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.5399" data-mkt="merval">
+            <td><strong>EDN.BA</strong></td>
+            <td>Edenor</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">ARS $ 1,087.00</td>
+            <td class="num down"><strong>-1.54%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-1.5590" data-mkt="merval">
+            <td><strong>LOMA.BA</strong></td>
+            <td>Loma Negra</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Materiales</td>
+            <td class="num">ARS $ 3,315.00</td>
+            <td class="num down"><strong>-1.56%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-2.5997" data-mkt="merval">
+            <td><strong>TRAN.BA</strong></td>
+            <td>Transener</td>
+            <td><span class="mkt-badge">Merval (ARS)</span></td>
+            <td class="sector-col">Utilities</td>
+            <td class="num">ARS $ 2,810.00</td>
+            <td class="num down"><strong>-2.60%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        
+        <tr class="" data-change="-4.0604" data-mkt="adr">
+            <td><strong>GLOB</strong></td>
+            <td>Globant</td>
+            <td><span class="mkt-badge">ADR (USD)</span></td>
+            <td class="sector-col">Tech &amp; Software</td>
+            <td class="num">US$ 45.13</td>
+            <td class="num down"><strong>-4.06%</strong></td>
+            <td class="news-col">—</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <script>
-function filtrar() {
-  const q = document.getElementById('search').value.toLowerCase();
-  const mode = document.getElementById('filterMode').value;
-  const rows = document.querySelectorAll('#stocksTable tbody tr');
+function cambiarTab(tabId, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+  btn.classList.add('active');
+}
+
+function filtrarSP() {
+  const q = document.getElementById('searchSP').value.toLowerCase();
+  const mode = document.getElementById('filterModeSP').value;
+  const rows = document.querySelectorAll('#stocksTableSP tbody tr');
   rows.forEach(row => {
     const text = row.innerText.toLowerCase();
     const chg = parseFloat(row.getAttribute('data-change'));
@@ -5417,6 +5873,24 @@ function filtrar() {
     else if (mode === 'ext') matchMode = Math.abs(chg) >= 6.0;
     else if (mode === 'vol') matchMode = vol >= 2;
     row.style.display = (text.includes(q) && matchMode) ? '' : 'none';
+  });
+}
+
+function filtrarARG() {
+  const q = document.getElementById('searchARG').value.toLowerCase();
+  const mkt = document.getElementById('filterMktARG').value;
+  const dir = document.getElementById('filterDirARG').value;
+  const rows = document.querySelectorAll('#stocksTableARG tbody tr');
+  rows.forEach(row => {
+    const text = row.innerText.toLowerCase();
+    const chg = parseFloat(row.getAttribute('data-change'));
+    const rowMkt = row.getAttribute('data-mkt');
+    let matchMkt = (mkt === 'all') || (rowMkt === mkt);
+    let matchDir = true;
+    if (dir === 'up') matchDir = chg > 0;
+    else if (dir === 'down') matchDir = chg < 0;
+    else if (dir === 'ext') matchDir = Math.abs(chg) >= 5.0;
+    row.style.display = (text.includes(q) && matchMkt && matchDir) ? '' : 'none';
   });
 }
 </script>
