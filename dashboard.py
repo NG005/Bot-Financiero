@@ -19,7 +19,6 @@ THRESHOLD_SP500 = 6.0  # Umbral +-6% para S&P 500
 THRESHOLD_ARG = 5.0    # Umbral +-5% para ADRs y Merval
 DIAS_HISTORICO = 30
 
-# Listado curado de ADRs argentinos en Wall Street (USD) y Panel Líder Merval (ARS)
 ACCIONES_ARGENTINA = [
     # ADRs en Wall Street (USD)
     {"ticker": "GGAL", "nombre": "Grupo Financiero Galicia (ADR)", "mercado": "ADR (USD)", "sector": "Bancos"},
@@ -32,13 +31,13 @@ ACCIONES_ARGENTINA = [
     {"ticker": "CEPU", "nombre": "Central Puerto (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
     {"ticker": "TGS", "nombre": "Transportadora de Gas del Sur (ADR)", "mercado": "ADR (USD)", "sector": "Energía"},
     {"ticker": "EDN", "nombre": "Edenor (ADR)", "mercado": "ADR (USD)", "sector": "Utilities"},
-    {"ticker": "MELI", "nombre": "MercadoLibre", "mercado": "ADR (USD)", "sector": "Tech & E-Commerce"},
+    {"ticker": "MELI", "nombre": "MercadoLibre", "mercado": "ADR (USD)", "sector": "Tech & Software"},
     {"ticker": "GLOB", "nombre": "Globant", "mercado": "ADR (USD)", "sector": "Tech & Software"},
     {"ticker": "LOMA", "nombre": "Loma Negra (ADR)", "mercado": "ADR (USD)", "sector": "Materiales"},
     {"ticker": "CRESY", "nombre": "Cresud (ADR)", "mercado": "ADR (USD)", "sector": "Agro & Real Estate"},
-    {"ticker": "IRS", "nombre": "IRSA (ADR)", "mercado": "ADR (USD)", "sector": "Real Estate"},
+    {"ticker": "IRS", "nombre": "IRSA (ADR)", "mercado": "ADR (USD)", "sector": "Agro & Real Estate"},
     {"ticker": "TEO", "nombre": "Telecom Argentina (ADR)", "mercado": "ADR (USD)", "sector": "Telecom"},
-    {"ticker": "BIOX", "nombre": "Bioceres Crop Solutions", "mercado": "ADR (USD)", "sector": "AgroTech"},
+    {"ticker": "BIOX", "nombre": "Bioceres Crop Solutions", "mercado": "ADR (USD)", "sector": "Agro & Real Estate"},
     # Panel Líder BYMA / Merval (ARS)
     {"ticker": "GGAL.BA", "nombre": "Grupo Financiero Galicia", "mercado": "Merval (ARS)", "sector": "Bancos"},
     {"ticker": "BMA.BA", "nombre": "Banco Macro", "mercado": "Merval (ARS)", "sector": "Bancos"},
@@ -58,9 +57,9 @@ ACCIONES_ARGENTINA = [
     {"ticker": "LOMA.BA", "nombre": "Loma Negra", "mercado": "Merval (ARS)", "sector": "Materiales"},
     {"ticker": "COME.BA", "nombre": "Sociedad Comercial del Plata", "mercado": "Merval (ARS)", "sector": "Holding"},
     {"ticker": "CRES.BA", "nombre": "Cresud", "mercado": "Merval (ARS)", "sector": "Agro & Real Estate"},
-    {"ticker": "IRSA.BA", "nombre": "IRSA", "mercado": "Merval (ARS)", "sector": "Real Estate"},
+    {"ticker": "IRSA.BA", "nombre": "IRSA", "mercado": "Merval (ARS)", "sector": "Agro & Real Estate"},
     {"ticker": "TECO2.BA", "nombre": "Telecom Argentina", "mercado": "Merval (ARS)", "sector": "Telecom"},
-    {"ticker": "MIRG.BA", "nombre": "Mirgor", "mercado": "Merval (ARS)", "sector": "Industria & Tech"},
+    {"ticker": "MIRG.BA", "nombre": "Mirgor", "mercado": "Merval (ARS)", "sector": "Tech & Software"},
 ]
 
 
@@ -85,7 +84,7 @@ def inicializar_db_historico():
 
 
 def obtener_tickers_sp500() -> list[dict]:
-    """Obtiene la lista actualizada de empresas del S&P 500 desde Wikipedia con User-Agent."""
+    """Obtiene la lista actualizada de empresas del S&P 500 desde Wikipedia."""
     url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
     headers = {"User-Agent": "Mozilla/5.0 (compatible; RadarFinanciero/1.0)"}
     resp = requests.get(url, headers=headers, timeout=20)
@@ -277,14 +276,42 @@ def guardar_historico_y_calcular_rankings(
     return volatilidad_map, overperformers, underperformers
 
 
+def agrupar_por_sector(items: list[dict]) -> list[dict]:
+    """Agrupa las acciones por sector/industria y calcula promedio, mejor y peor."""
+    grupos: dict[str, list[dict]] = {}
+    for it in items:
+        sec = it.get("sector") or "Otros"
+        grupos.setdefault(sec, []).append(it)
+
+    resumen_sectores = []
+    for sec, lista in grupos.items():
+        promedio = sum(x["var_pct"] for x in lista) / len(lista)
+        subas = sum(1 for x in lista if x["var_pct"] > 0)
+        bajas = sum(1 for x in lista if x["var_pct"] < 0)
+        mejor = max(lista, key=lambda x: x["var_pct"])
+        peor = min(lista, key=lambda x: x["var_pct"])
+        resumen_sectores.append({
+            "sector": sec,
+            "cantidad": len(lista),
+            "promedio": promedio,
+            "subas": subas,
+            "bajas": bajas,
+            "mejor": mejor,
+            "peor": peor,
+        })
+
+    resumen_sectores.sort(key=lambda x: x["promedio"], reverse=True)
+    return resumen_sectores
+
+
 def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict], float, float, str]:
-    """Descarga cotizaciones diarias de ADRs argentinos + Panel Merval + ^MERV."""
+    """Descarga cotizaciones diarias de ADRs argentinos + Panel Merval + ETF ARGT."""
     tickers_arg = [a["ticker"] for a in ACCIONES_ARGENTINA]
     meta_arg = {a["ticker"]: a for a in ACCIONES_ARGENTINA}
-    logging.info(f"Descargando cotizaciones de {len(tickers_arg)} activos argentinos + ^MERV...")
+    logging.info(f"Descargando cotizaciones de {len(tickers_arg)} activos argentinos + ARGT...")
 
     data = yf.download(
-        tickers_arg + ["^MERV"],
+        tickers_arg + ["ARGT"],
         period="5d",
         interval="1d",
         group_by="ticker",
@@ -292,18 +319,18 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
         threads=True,
     )
 
-    cierre_merv = 0.0
-    var_merv = 0.0
-    fecha_merv = ""
+    cierre_argt = 0.0
+    var_argt = 0.0
+    fecha_arg = ""
     try:
-        df_merv = data["^MERV"].dropna(subset=["Close"])
-        if len(df_merv) >= 2:
-            cierre_merv = float(df_merv["Close"].iloc[-1])
-            prev_merv = float(df_merv["Close"].iloc[-2])
-            var_merv = ((cierre_merv - prev_merv) / prev_merv) * 100.0
-            fecha_merv = df_merv.index[-1].strftime("%Y-%m-%d")
+        df_argt = data["ARGT"].dropna(subset=["Close"])
+        if len(df_argt) >= 2:
+            cierre_argt = float(df_argt["Close"].iloc[-1])
+            prev_argt = float(df_argt["Close"].iloc[-2])
+            var_argt = ((cierre_argt - prev_argt) / prev_argt) * 100.0
+            fecha_arg = df_argt.index[-1].strftime("%Y-%m-%d")
     except Exception as e:
-        logging.warning(f"No se pudo calcular ^MERV: {e}")
+        logging.warning(f"No se pudo calcular ARGT: {e}")
 
     resultados_arg = []
     for t in tickers_arg:
@@ -316,8 +343,8 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
             if cierre_previo == 0:
                 continue
             var_pct = ((cierre_actual - cierre_previo) / cierre_previo) * 100.0
-            if not fecha_merv:
-                fecha_merv = df_t.index[-1].strftime("%Y-%m-%d")
+            if not fecha_arg:
+                fecha_arg = df_t.index[-1].strftime("%Y-%m-%d")
 
             info = meta_arg[t]
             noticia = buscar_noticia_en_db(t, info["nombre"], noticias_db)
@@ -341,8 +368,8 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
     movers_arg = [r for r in resultados_arg if abs(r["var_pct"]) >= THRESHOLD_ARG]
     movers_arg.sort(key=lambda x: abs(x["var_pct"]), reverse=True)
 
-    logging.info(f"Argentina | Procesados: {len(resultados_arg)} | Movers >= +-5%: {len(movers_arg)}")
-    return resultados_arg, movers_arg, cierre_merv, var_merv, fecha_merv
+    logging.info(f"Argentina | ARGT: {var_argt:+.2f}% | Procesados: {len(resultados_arg)} | Movers >= +-5%: {len(movers_arg)}")
+    return resultados_arg, movers_arg, cierre_argt, var_argt, fecha_arg
 
 
 def generar_dashboard():
@@ -415,8 +442,10 @@ def generar_dashboard():
     movers_6 = [r for r in resultados if abs(r["var_pct"]) >= THRESHOLD_SP500]
     movers_6.sort(key=lambda x: abs(x["var_pct"]), reverse=True)
 
-    # Procesar mercado argentino
-    resultados_arg, movers_arg, cierre_merv, var_merv, fecha_merv = procesar_argentina(noticias)
+    resultados_arg, movers_arg, cierre_argt, var_argt, fecha_arg = procesar_argentina(noticias)
+
+    sectores_sp = agrupar_por_sector(resultados)
+    sectores_arg = agrupar_por_sector(resultados_arg)
 
     logging.info(
         f"S&P 500: {var_sp500:+.2f}% | Procesadas: {len(resultados)} | Movers >= +-6%: {len(movers_6)}"
@@ -432,9 +461,11 @@ def generar_dashboard():
         meta_por_ticker,
         resultados_arg,
         movers_arg,
-        cierre_merv,
-        var_merv,
-        fecha_merv,
+        cierre_argt,
+        var_argt,
+        fecha_arg,
+        sectores_sp,
+        sectores_arg,
     )
 
 
@@ -449,16 +480,18 @@ def renderizar_html(
     meta_por_ticker: dict,
     todos_arg: list[dict],
     movers_arg: list[dict],
-    cierre_merv: float,
-    var_merv: float,
-    fecha_merv: str,
+    cierre_argt: float,
+    var_argt: float,
+    fecha_arg: str,
+    sectores_sp: list[dict],
+    sectores_arg: list[dict],
 ):
     ahora_ar = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime("%d/%m/%Y %H:%M ART")
     sp_clase = "up" if var_sp500 >= 0 else "down"
     sp_signo = "+" if var_sp500 >= 0 else ""
 
-    merv_clase = "up" if var_merv >= 0 else "down"
-    merv_signo = "+" if var_merv >= 0 else ""
+    argt_clase = "up" if var_argt >= 0 else "down"
+    argt_signo = "+" if var_argt >= 0 else ""
 
     # --- SECCIÓN S&P 500 ---
     if movers_6:
@@ -545,7 +578,7 @@ def renderizar_html(
         </tr>
         """
 
-    # --- SECCIÓN ARGENTINA (ADRs & MERVAL) ---
+    # --- SECCIÓN ARGENTINA ---
     if movers_arg:
         cards_arg_html = ""
         for item in movers_arg:
@@ -600,12 +633,46 @@ def renderizar_html(
         </tr>
         """
 
+    # --- SECCIÓN POR INDUSTRIA / SECTOR ---
+    def render_sectores_grid(lista_sectores: list[dict]) -> str:
+        if not lista_sectores:
+            return '<div class="empty-box">Sin datos sectoriales disponibles.</div>'
+        max_abs = max((abs(s["promedio"]) for s in lista_sectores), default=1.0) or 1.0
+        html_cards = ""
+        for s in lista_sectores:
+            es_suba = s["promedio"] >= 0
+            clase = "up" if es_suba else "down"
+            signo = "+" if es_suba else ""
+            ancho_barra = min(100, int((abs(s["promedio"]) / max_abs) * 100))
+            mejor = s["mejor"]
+            peor = s["peor"]
+            html_cards += f"""
+            <div class="sector-card {clase}">
+                <div class="card-top">
+                    <span class="sector-title">{html.escape(s['sector'])}</span>
+                    <span class="pct {clase}">{signo}{s['promedio']:.2f}%</span>
+                </div>
+                <div class="meta">{s['cantidad']} empresas · <span class="up">{s['subas']} suben</span> / <span class="down">{s['bajas']} bajan</span></div>
+                <div class="bar-track">
+                    <div class="bar-fill {clase}" style="width: {ancho_barra}%"></div>
+                </div>
+                <div class="sector-extremes">
+                    <div>🏆 Líder: <strong>{html.escape(mejor['ticker'])}</strong> <span class="{'up' if mejor['var_pct'] >= 0 else 'down'}">({mejor['var_pct']:+.2f}%)</span></div>
+                    <div>📉 Rezagada: <strong>{html.escape(peor['ticker'])}</strong> <span class="{'up' if peor['var_pct'] >= 0 else 'down'}">({peor['var_pct']:+.2f}%)</span></div>
+                </div>
+            </div>
+            """
+        return html_cards
+
+    sectores_sp_html = render_sectores_grid(sectores_sp)
+    sectores_arg_html = render_sectores_grid(sectores_arg)
+
     pagina = f"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Radar Mercados · S&amp;P 500 &amp; Argentina</title>
+<title>Radar Mercados · S&amp;P 500, Argentina &amp; Sectores</title>
 <style>
   :root {{
     --bg: #0d1117; --card: #161b22; --border: #30363d;
@@ -622,8 +689,11 @@ def renderizar_html(
   .tab-btn {{ background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 9px 18px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }}
   .tab-btn:hover {{ color: var(--text); border-color: #8b949e; }}
   .tab-btn.active {{ background: #1f6feb; color: #ffffff; border-color: #388bfd; }}
-  .tab-panel {{ display: none; }}
-  .tab-panel.active {{ display: block; }}
+  .sub-toggle {{ display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px; gap: 4px; }}
+  .sub-btn {{ background: transparent; color: var(--muted); border: none; padding: 7px 14px; border-radius: 6px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }}
+  .sub-btn.active {{ background: #21262d; color: var(--text); }}
+  .tab-panel, .sector-panel {{ display: none; }}
+  .tab-panel.active, .sector-panel.active {{ display: block; }}
   header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 24px; }}
   h1 {{ font-size: 1.5rem; margin: 0 0 4px 0; }}
   .subtitle {{ color: var(--muted); font-size: 0.88rem; }}
@@ -639,18 +709,23 @@ def renderizar_html(
   .vol-badge {{ background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210,153,34,0.4); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }}
   .vol-mini {{ color: var(--amber); font-size: 0.78rem; font-weight: 600; }}
   .alerts-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin-bottom: 32px; }}
-  .alert-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); }}
-  .alert-card.up {{ border-left-color: var(--green); background: linear-gradient(135deg, var(--green-bg), var(--card) 60%); }}
-  .alert-card.down {{ border-left-color: var(--red); background: linear-gradient(135deg, var(--red-bg), var(--card) 60%); }}
-  .card-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }}
-  .ticker {{ font-size: 1.18rem; font-weight: 700; }}
-  .pct {{ font-size: 1.15rem; font-weight: 700; }}
+  .sectors-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; margin-bottom: 24px; }}
+  .alert-card, .sector-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); }}
+  .alert-card.up, .sector-card.up {{ border-left-color: var(--green); background: linear-gradient(135deg, var(--green-bg), var(--card) 60%); }}
+  .alert-card.down, .sector-card.down {{ border-left-color: var(--red); background: linear-gradient(135deg, var(--red-bg), var(--card) 60%); }}
+  .card-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }}
+  .ticker, .sector-title {{ font-size: 1.12rem; font-weight: 700; }}
+  .pct {{ font-size: 1.15rem; font-weight: 700; white-space: nowrap; }}
   .up {{ color: var(--green); }}
   .down {{ color: var(--red); }}
   .muted {{ color: var(--muted); }}
   .company {{ font-weight: 500; margin-bottom: 4px; }}
   .sub-company {{ font-size: 0.78rem; color: var(--muted); }}
   .meta {{ color: var(--muted); font-size: 0.8rem; }}
+  .bar-track {{ width: 100%; height: 6px; background: #21262d; border-radius: 4px; margin: 10px 0; overflow: hidden; }}
+  .bar-fill.up {{ height: 100%; background: var(--green); }}
+  .bar-fill.down {{ height: 100%; background: var(--red); }}
+  .sector-extremes {{ display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 6px; gap: 8px; }}
   .news-pill {{ display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--blue); text-decoration: none; font-size: 0.82rem; line-height: 1.35; }}
   .news-pill:hover {{ text-decoration: underline; }}
   .empty-box {{ background: var(--card); border: 1px solid var(--border); padding: 16px; border-radius: 8px; color: var(--muted); margin-bottom: 28px; }}
@@ -676,6 +751,7 @@ def renderizar_html(
   <nav class="tabs-bar">
     <button class="tab-btn active" onclick="cambiarTab('sp500', this)">🇺🇸 S&amp;P 500</button>
     <button class="tab-btn" onclick="cambiarTab('argentina', this)">🇦🇷 Argentina (ADRs &amp; Merval)</button>
+    <button class="tab-btn" onclick="cambiarTab('sectores', this)">📊 Por Industria / Sector</button>
   </nav>
 
   <!-- SOLAPA 1: S&P 500 -->
@@ -750,14 +826,14 @@ def renderizar_html(
     <header>
       <div>
         <h1>Radar Argentina · ADRs &amp; Panel Merval</h1>
-        <div class="subtitle">Rueda: <strong>{fecha_merv}</strong> · Actualizado: {ahora_ar}</div>
+        <div class="subtitle">Rueda: <strong>{fecha_arg}</strong> · Actualizado: {ahora_ar}</div>
       </div>
-      <div class="sp500-pill {merv_clase}">
+      <div class="sp500-pill {argt_clase}">
         <div>
-          <div class="sp-label">Índice S&amp;P Merval</div>
-          <div class="sp-pts">{cierre_merv:,.0f} pts</div>
+          <div class="sp-label">ETF MSCI Argentina (ARGT)</div>
+          <div class="sp-pts">US$ {cierre_argt:,.2f}</div>
         </div>
-        <div class="sp-val {merv_clase}">{merv_signo}{var_merv:.2f}%</div>
+        <div class="sp-val {argt_clase}">{argt_signo}{var_argt:.2f}%</div>
       </div>
     </header>
 
@@ -797,6 +873,30 @@ def renderizar_html(
       </table>
     </div>
   </section>
+
+  <!-- SOLAPA 3: POR INDUSTRIA / SECTOR -->
+  <section id="tab-sectores" class="tab-panel">
+    <header>
+      <div>
+        <h1>Rendimiento por Industria / Sector</h1>
+        <div class="subtitle">Promedio equiponderado diario por sector · Actualizado: {ahora_ar}</div>
+      </div>
+      <div class="sub-toggle">
+        <button class="sub-btn active" onclick="cambiarSectorPais('sp', this)">🇺🇸 EE. UU. (S&amp;P 500)</button>
+        <button class="sub-btn" onclick="cambiarSectorPais('arg', this)">🇦🇷 Argentina</button>
+      </div>
+    </header>
+
+    <div id="sector-panel-sp" class="sector-panel active">
+      <h2>Sectores GICS · S&amp;P 500 <span class="badge">{len(sectores_sp)} sectores</span></h2>
+      <div class="sectors-grid">{sectores_sp_html}</div>
+    </div>
+
+    <div id="sector-panel-arg" class="sector-panel">
+      <h2>Sectores · Argentina (ADRs &amp; Merval) <span class="badge">{len(sectores_arg)} sectores</span></h2>
+      <div class="sectors-grid">{sectores_arg_html}</div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -804,6 +904,13 @@ function cambiarTab(tabId, btn) {{
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + tabId).classList.add('active');
+  btn.classList.add('active');
+}}
+
+function cambiarSectorPais(pais, btn) {{
+  document.querySelectorAll('.sector-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sub-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sector-panel-' + pais).classList.add('active');
   btn.classList.add('active');
 }}
 
