@@ -1126,7 +1126,7 @@ function fmtPctRatio(v) {{
   return (v * 100).toFixed(2) + '%';
 }}
 
-function renderSvgChart(serie, moneda) {{function fmtFechaCorta(fStr) {{
+function fmtFechaCorta(fStr) {{
   if (!fStr) return '';
   const p = fStr.split('-');
   return p.length === 3 ? `${{p[2]}}/${{p[1]}}` : fStr;
@@ -1193,7 +1193,6 @@ function renderSvgChart(serie, moneda) {{
       ${{dotsHtml}}
     </svg>
   `;
-}}
 }}
 
 function abrirFicha(ticker) {{
