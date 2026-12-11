@@ -16,7 +16,7 @@ VENTANA_DIAS = 90          # Plazo máximo en días corridos (~63 ruedas)
 MAX_SENALES_SEMANA = 8     # Señales activas en vivo
 MAX_MCAP_TIPO2 = 750e9     # Evita megacaps >750B en Tipo 2 (poca elasticidad para +10% rápido)
 
-FECHAS_COHORTES_ENERO = ["2025-01-01", "2025-01-08", "2025-01-15", "2025-01-23"]
+FECHAS_COHORTES_ENERO = ["2025-04-01", "2025-04-08", "2025-04-15", "2025-04-23", "2025-04-30"]
 TOP_N_COHORTE = 20
 
 CLASES_EMPRESA_MAP = {
