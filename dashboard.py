@@ -442,7 +442,7 @@ def obtener_datos_modelo_para_html() -> tuple[list[dict], list[dict], list[dict]
                max_retorno_90d, retorno_final_90d, peor_caida_90d, retorno_sp500_90d,
                dias_al_objetivo, cumplio, diagnostico
         FROM simulacion_cohortes
-        ORDER BY cohorte_fecha DESC, cumplio DESC, max_retorno_90d DESC
+        ORDER BY cohorte_fecha ASC, cumplio DESC, max_retorno_90d DESC
     """)
     cohortes = []
     for r in cur.fetchall():
@@ -694,7 +694,8 @@ def generar_dashboard():
     try:
         calibracion_actual, _, cohortes_actuales = obtener_datos_modelo_para_html()
         es_lunes = datetime.datetime.now(datetime.timezone.utc).weekday() == 0
-        if not calibracion_actual or not cohortes_actuales or es_lunes:
+        # Si todavía no se generó la simulación de 80 filas (4 fechas x 20), la ejecuta ahora
+        if not calibracion_actual or len(cohortes_actuales) < 40 or es_lunes:
             modelo_alpha.calibrar_y_simular_cohortes(empresas, guardar_en_db=True)
         modelo_alpha.escanear_y_actualizar_senales_90d(empresas, fecha_rueda, cierres_hoy_map)
     except Exception as e:
@@ -777,7 +778,7 @@ def generar_dashboard():
         detalle_empresas,
         calibracion_modelo,
         senales_90d,
-        cohortes_sim
+        cohortes_sim,
     )
 
 
@@ -881,7 +882,7 @@ def renderizar_html(
     over_html = render_ranking_rows(overperformers)
     under_html = render_ranking_rows(underperformers)
 
-    # --- SECCIÓN MODELO +10% EN 90 DÍAS (CALIBRACIÓN + SEÑALES EN VIVO) ---
+    # --- SECCIÓN MODELO +10% EN 90 DÍAS (CALIBRACIÓN + COHORTES ENERO + SEÑALES EN VIVO) ---
     calibracion_cards_html = ""
     if calibracion_modelo:
         for cal in calibracion_modelo:
@@ -906,7 +907,36 @@ def renderizar_html(
             </div>
             """
     else:
-        calibracion_cards_html = '<div class="empty-box">La calibración histórica de 2.5 años se ejecutará en la próxima corrida del workflow.</div>'
+        calibracion_cards_html = '<div class="empty-box">La calibración histórica de 3 años se ejecutará en la próxima corrida del workflow.</div>'
+
+    # Filas de simulación de Enero (1, 8, 15 y 23 de Enero · Top 20 por fecha)
+    cohortes_fechas_unicas = sorted({c["fecha"] for c in cohortes_sim})
+    cohortes_options_html = '<option value="all">Todas las fechas (' + str(len(cohortes_sim)) + ' picks)</option>'
+    for cf in cohortes_fechas_unicas:
+        total_cf = sum(1 for c in cohortes_sim if c["fecha"] == cf)
+        ok_cf = sum(1 for c in cohortes_sim if c["fecha"] == cf and c["cumplio"])
+        cohortes_options_html += f'<option value="{html.escape(cf)}">{html.escape(cf)} · Cumplieron {ok_cf}/{total_cf}</option>'
+
+    cohortes_rows_html = ""
+    for c in cohortes_sim:
+        tk_esc = html.escape(c["ticker"])
+        fecha_esc = html.escape(c["fecha"])
+        nombre_emp = meta_por_ticker.get(c["ticker"], {}).get("nombre", c["ticker"])
+        max_cls = "up" if c["max_ret"] >= 10.0 else ("up" if c["max_ret"] > 0 else "down")
+        fin_cls = "up" if c["ret_final"] >= 0 else "down"
+        cumplio_flag = "ok" if c["cumplio"] else "fail"
+        cohortes_rows_html += f"""
+        <tr class="clickable-row" onclick="abrirFicha('{tk_esc}')" data-cohorte="{fecha_esc}" data-cumplio="{cumplio_flag}">
+            <td><strong>{fecha_esc}</strong><div class="sub-company">S&amp;P 3m: {c['ret_sp']:+.1f}%</div></td>
+            <td><strong>{tk_esc}</strong><div class="sub-company">{html.escape(nombre_emp)} · {html.escape(c['sector'])}</div></td>
+            <td><div style="font-size:0.82rem;">{html.escape(c['estrategia'])}</div><div class="sub-company">{html.escape(c['motivo'])}</div></td>
+            <td class="num">US$ {c['p_entrada']:.2f}</td>
+            <td class="num {max_cls}"><strong>{c['max_ret']:+.2f}%</strong></td>
+            <td class="num {fin_cls}">{c['ret_final']:+.2f}%</td>
+            <td class="num down">{c['peor_dd']:+.2f}%</td>
+            <td><strong>{html.escape(c['diagnostico'])}</strong></td>
+        </tr>
+        """
 
     senales_activas_count = sum(1 for s in senales_90d if s["estado"] == "EN_CURSO")
     senales_cumplidas_count = sum(1 for s in senales_90d if s["estado"] == "OBJETIVO_CUMPLIDO")
@@ -1272,47 +1302,41 @@ def renderizar_html(
       </div>
     </div>
 
-    <div id="sp-modelo" class="sub-panel"> 
-        cohortes_rows_html = ""
-        for c in cohortes_sim:
-            tk_esc = html.escape(c["ticker"])
-            nombre_emp = meta_por_ticker.get(c["ticker"], {}).get("nombre", c["ticker"])
-            max_cls = "up" if c["max_ret"] >= 10.0 else ("up" if c["max_ret"] > 0 else "down")
-            fin_cls = "up" if c["ret_final"] >= 0 else "down"
-            cohortes_rows_html += f"""
-            <tr class="clickable-row" onclick="abrirFicha('{tk_esc}')">
-                <td><strong>{c['fecha']}</strong><div class="sub-company">S&amp;P 90d: {c['ret_sp']:+.1f}%</div></td>
-                <td><strong>{tk_esc}</strong><div class="sub-company">{html.escape(nombre_emp)} · {html.escape(c['sector'])}</div></td>
-                <td><div style="font-size:0.82rem;">{html.escape(c['estrategia'])}</div><div class="sub-company">{html.escape(c['motivo'])}</div></td>
-                <td class="num">US$ {c['p_entrada']:.2f}</td>
-                <td class="num {max_cls}"><strong>{c['max_ret']:+.2f}%</strong></td>
-                <td class="num {fin_cls}">{c['ret_final']:+.2f}%</td>
-                <td class="num down">{c['peor_dd']:+.2f}%</td>
-                <td><strong>{html.escape(c['diagnostico'])}</strong></td>
-            </tr>
-            """
-        <div style="margin-bottom:14px;">
-        <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">📐 Calibración Histórica (Backtest 2.5 años · Objetivo +10% en ≤90 días)</div>
+    <div id="sp-modelo" class="sub-panel">
+      <div style="margin-bottom:14px;">
+        <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">📐 Calibración Histórica (Backtest 3 años · Objetivo +10% en ≤90 días)</div>
         <div class="subtitle">Evalúa cuántas señales tocaron un cierre ≥ +10% dentro de los 90 días corridos posteriores, recortando el 5% superior e inferior de outliers.</div>
       </div>
       <div class="rankings-grid" style="margin-bottom:22px;">
         {calibracion_cards_html}
       </div>
 
-      <div style="margin:26px 0 12px 0;">
-        <div style="font-weight:700; font-size:1.05rem;">🕰️ Viaje en el Tiempo · Simulación de Cohortes Pasadas (8 picks por fecha)</div>
-        <div class="subtitle">Finge estar parado en cada fecha histórica usando solo datos previos, selecciona 8 acciones diversificadas por sector y audita qué pasó en los 90 días reales siguientes.</div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px; margin:26px 0 12px 0;">
+        <div>
+          <div style="font-weight:700; font-size:1.05rem;">🕰️ Auditoría Enero · Top 20 por fecha (1, 8, 15 y 23 de Enero · 3 meses después)</div>
+          <div class="subtitle">Simula estar parado en cada fecha de Enero usando solo datos previos, elige las 20 mejores sin filtrar repetidos y verifica qué pasó 3 meses después.</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="filterCohorteFecha" onchange="filtrarCohortes()">
+            {cohortes_options_html}
+          </select>
+          <select id="filterCohorteEstado" onchange="filtrarCohortes()">
+            <option value="all">Todos los resultados</option>
+            <option value="ok">✅ Solo cumplidos (+10%)</option>
+            <option value="fail">❌ Solo fallidos</option>
+          </select>
+        </div>
       </div>
-      <div class="table-wrap">
-        <table>
+      <div class="table-wrap" style="margin-bottom:26px;">
+        <table id="cohortesTable">
           <thead>
             <tr>
               <th>Cohorte</th>
               <th>Acción</th>
               <th>Señal en ese día</th>
               <th class="num">Entrada</th>
-              <th class="num">Máx 90d</th>
-              <th class="num">Cierre Día 90</th>
+              <th class="num">Máx 3m</th>
+              <th class="num">Cierre 3m</th>
               <th class="num">Peor Caída</th>
               <th>Diagnóstico Real (Por qué cumplió o falló)</th>
             </tr>
@@ -1818,6 +1842,20 @@ function irASector(mercado, sector) {{
     document.getElementById('filterDirARG').value = 'all';
     filtrarARG();
   }}
+}}
+
+function filtrarCohortes() {{
+  const fSel = document.getElementById('filterCohorteFecha').value;
+  const eSel = document.getElementById('filterCohorteEstado').value;
+  const rows = document.querySelectorAll('#cohortesTable tbody tr');
+  rows.forEach(row => {{
+    const rFecha = row.getAttribute('data-cohorte');
+    const rEstado = row.getAttribute('data-cumplio');
+    if (!rFecha) return;
+    const matchF = (fSel === 'all') || (rFecha === fSel);
+    const matchE = (eSel === 'all') || (rEstado === eSel);
+    row.style.display = (matchF && matchE) ? '' : 'none';
+  }});
 }}
 
 const sortState = {{}};
