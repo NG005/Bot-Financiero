@@ -10,9 +10,11 @@ import yfinance as yf
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
 DB_PATH = "noticias_vistas.db"
-TARGET_PCT = 10.0          # Take-Profit objetivo: +10%
+TARGET_PCT = 10.0          # Take-Profit Tramo 1 (días 1 a 30): +10%
+TARGET_PCT_EXT = 15.0      # Take-Profit Tramo 2 (días 31 a 90): +15%
+DIAS_TRAMO_1 = 30          # Corte de cambio de objetivo
 STOP_LOSS_PCT = -8.0       # Stop-Loss de protección
-VENTANA_DIAS = 35          # Plazo operativo: 35 días corridos (~25 ruedas)
+VENTANA_DIAS = 90          # Plazo máximo total: 90 días corridos (~63 ruedas)
 MAX_SENALES_ACTIVAS = 10   # Cupo máximo de señales activas simultáneas en vivo
 MAX_TIPO2_POR_CORTE = 2    # Máximo de señales Tipo 2 ultra-robustas por corte/día
 MAX_MCAP_TIPO2 = 750e9     # Evita megacaps >750B en Tipo 2
@@ -151,24 +153,34 @@ def _evaluar_regimen_mercado(sp_close: pd.Series, sp_sma200: pd.Series, sp_rsi: 
 
 
 def _simular_trade_con_salida(rets_fut: pd.Series, fechas_fut: pd.DatetimeIndex, fecha_entrada: pd.Timestamp) -> dict:
-    """Evalúa el trayecto día a día aplicando Take-Profit en +10% y Stop-Loss en -8% en ventana de 35d."""
+    """
+    Regla escalonada:
+    - Días 1 a 30: Take-Profit en +10%.
+    - Días 31 a 90: Si sigue abierta, exige Take-Profit en +15%.
+    - Stop-Loss en -8% en cualquier momento.
+    """
     max_ret = float(rets_fut.max())
     peor_dd = float(rets_fut.min())
     ret_fin_ventana = float(rets_fut.iloc[-1])
 
     cumplio_tp = False
     dias_obj = None
+    target_usado = TARGET_PCT
     retorno_estrategia = ret_fin_ventana
     toco_sl_antes = False
 
     for dt, r_val in zip(fechas_fut, rets_fut):
         r_f = float(r_val)
+        dias_transc = int((dt - fecha_entrada).days)
+        target_vigente = TARGET_PCT if dias_transc <= DIAS_TRAMO_1 else TARGET_PCT_EXT
+
         if r_f <= STOP_LOSS_PCT and not cumplio_tp:
             toco_sl_antes = True
-        if r_f >= TARGET_PCT:
+        if r_f >= target_vigente:
             cumplio_tp = True
-            dias_obj = int((dt - fecha_entrada).days)
-            retorno_estrategia = TARGET_PCT
+            dias_obj = dias_transc
+            target_usado = target_vigente
+            retorno_estrategia = target_vigente
             break
 
     if not cumplio_tp and toco_sl_antes:
@@ -177,6 +189,7 @@ def _simular_trade_con_salida(rets_fut: pd.Series, fechas_fut: pd.DatetimeIndex,
     return {
         "cumplio": cumplio_tp,
         "dias_obj": dias_obj,
+        "target_usado": target_usado,
         "max_ret": max_ret,
         "peor_dd": peor_dd,
         "ret_fin": ret_fin_ventana,
@@ -186,18 +199,18 @@ def _simular_trade_con_salida(rets_fut: pd.Series, fechas_fut: pd.DatetimeIndex,
 
 
 def _diagnosticar_resultado(sim: dict, ret_sp: float) -> str:
-    """Explica en lenguaje claro el resultado dentro de la ventana de 35 días."""
+    """Explica en lenguaje claro el resultado con regla +10% (<=30d) / +15% (31-90d)."""
     if sim["cumplio"]:
-        nota_sl = " (aguantó caída previa)" if sim["toco_sl_antes"] else " (limpio)"
-        return f"✅ TP +10% en {sim['dias_obj']}d{nota_sl} · Pico {sim['max_ret']:+.1f}%"
+        tramo = "Tramo 1 (+10%)" if sim["target_usado"] == TARGET_PCT else "Tramo 2 (+15%)"
+        nota_sl = " · aguantó caída previa" if sim["toco_sl_antes"] else ""
+        return f"✅ {tramo} en {sim['dias_obj']}d{nota_sl} · Pico {sim['max_ret']:+.1f}%"
     if ret_sp <= -5.0 and sim["max_ret"] < 5.0:
         return f"❌ Arrastre mercado (S&P {ret_sp:.1f}% · Máx {sim['max_ret']:+.1f}%)"
-    if sim["max_ret"] >= 6.5:
-        return f"⚠️ Se quedó corta en 35d (máx {sim['max_ret']:+.1f}%)"
+    if sim["max_ret"] >= 8.0:
+        return f"⚠️ Se quedó corta en 90d (máx {sim['max_ret']:+.1f}%, pedía +15%)"
     if sim["peor_dd"] <= -10.0 and sim["max_ret"] < 3.0:
         return f"❌ Cuchillo cayendo (mín {sim['peor_dd']:.1f}%)"
-    return f"❌ Sin impulso en 35d (máx {sim['max_ret']:+.1f}%, cierre 35d: {sim['ret_fin']:+.1f}%)"
-
+    return f"❌ Sin impulso en 90d (máx {sim['max_ret']:+.1f}%, día 90: {sim['ret_fin']:+.1f}%)"
 
 def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool = True) -> dict:
     """
@@ -246,7 +259,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
     df_c = df_c[cols_validas]
     ind = _calcular_indicadores_tecnicos(df_c)
 
-    ruedas_ventana = 25  # ~35 días corridos (1 mes operativo)
+    ruedas_ventana = 63  # ~35 días corridos (1 mes operativo)
     total_filas = len(df_c)
     if total_filas < 250:
         return {}
@@ -571,13 +584,17 @@ def escanear_y_actualizar_senales_90d(
         d_venc = datetime.date.fromisoformat(f_venc)
         dias = (d_hoy - d_sen).days
 
+        # Si superó los 30 días, el objetivo pasa de +10% a +15%
+        target_pct_hoy = TARGET_PCT if dias <= DIAS_TRAMO_1 else TARGET_PCT_EXT
+        p_obj_dinamico = p_ent * (1.0 + target_pct_hoy / 100.0)
+
         max_c = max(max_c_prev or p_ent, p_act)
         f_max = fecha_rueda if p_act >= (max_c_prev or p_ent) else (f_max_prev or fecha_rueda)
         max_ret = ((max_c - p_ent) / p_ent) * 100.0
         ret_hoy = ((p_act - p_ent) / p_ent) * 100.0
         peor_dd = min(peor_dd_prev if peor_dd_prev is not None else 0.0, ret_hoy)
 
-        if p_act >= p_obj or max_c >= p_obj:
+        if p_act >= p_obj_dinamico:
             nuevo_estado = "OBJETIVO_CUMPLIDO"
         elif d_hoy > d_venc or dias >= VENTANA_DIAS:
             nuevo_estado = "VENCIDA_SIN_OBJETIVO"
