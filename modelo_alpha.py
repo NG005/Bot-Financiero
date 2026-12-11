@@ -246,7 +246,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
     indices_eval = list(range(200, total_filas - ruedas_ventana, 5))
 
     # --- 1. CALIBRACIÓN TIPO 1 (LÓGICA EXACTA DE LA 1RA VERSIÓN: CAÍDA + RSI + PRIMER REBOTE) ---
-    params_t1 = {"caida_10d_max": -8.0, "rsi_max": 35.0, "rebote_1d": True, "piso_sma200": 0.90}
+    params_t1 = {"caida_10d_max": -8.0, "rsi_max": 35.0, "rebote_1d": True, "piso_sma200": 0.85}
     eventos_t1 = []
     for idx in indices_eval:
         cond = (
@@ -378,7 +378,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                 continue
 
             # TIPO 1 (1ra versión exacta: Caída 10d <= -8%, RSI <= 35, Rebote diario > 0%, Sobre SMA200*0.90)
-            if r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.90:
+            if r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.85:
                 conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v) + r1 * 1.5)
                 candidatas_corte.append({
                     "ticker": tk,
@@ -625,7 +625,7 @@ def escanear_y_actualizar_senales_90d(
                 continue
 
             # TIPO 1 (1ra versión exacta: Caída 10d <= -8%, RSI <= 35, Rebote diario > 0%, Sobre SMA200*0.90)
-            if r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.90:
+            if r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.85:
                 confianza = min(98.0, 62.0 + abs(r10_hoy) + max(0.0, 35.0 - rsi_hoy) + r1_hoy * 1.5 + min(15.0, upside * 0.4))
                 candidatas.append({
                     "ticker": tk,
