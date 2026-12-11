@@ -375,12 +375,11 @@ def guardar_historico_y_calcular_rankings(
     return volatilidad_map, overperformers, underperformers, retorno_compuesto_map, series_por_ticker, sp_idx_por_fecha
 
 
-def obtener_datos_modelo_para_html() -> tuple[list[dict], list[dict]]:
-    """Lee la última calibración histórica y las señales 90d registradas en SQLite."""
+def obtener_datos_modelo_para_html() -> tuple[list[dict], list[dict], list[dict]]:
+    """Lee la última calibración histórica, las señales 90d en vivo y las cohortes simuladas."""
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
-    # Último registro de calibración por estrategia
     cur.execute("""
         SELECT estrategia, ejecutado_en, parametros_json, total_senales, aciertos_10pct,
                win_rate_pct, mediana_max_ret_pct, mediana_drawdown_pct, mediana_dias_objetivo
@@ -404,7 +403,6 @@ def obtener_datos_modelo_para_html() -> tuple[list[dict], list[dict]]:
             "med_dias": row[8],
         })
 
-    # Señales 90d ordenadas por estado (EN_CURSO primero) y confianza
     cur.execute("""
         SELECT fecha_senal, fecha_vencimiento, ticker, estrategia, motivo, score_confianza,
                precio_entrada, precio_objetivo, cierre_actual, max_cierre_alcanzado,
@@ -439,8 +437,33 @@ def obtener_datos_modelo_para_html() -> tuple[list[dict], list[dict]]:
             "estado": r[13],
         })
 
+    cur.execute("""
+        SELECT cohorte_fecha, ticker, sector, estrategia, motivo, precio_entrada,
+               max_retorno_90d, retorno_final_90d, peor_caida_90d, retorno_sp500_90d,
+               dias_al_objetivo, cumplio, diagnostico
+        FROM simulacion_cohortes
+        ORDER BY cohorte_fecha DESC, cumplio DESC, max_retorno_90d DESC
+    """)
+    cohortes = []
+    for r in cur.fetchall():
+        cohortes.append({
+            "fecha": r[0],
+            "ticker": r[1],
+            "sector": r[2] or "",
+            "estrategia": r[3],
+            "motivo": r[4] or "",
+            "p_entrada": r[5],
+            "max_ret": r[6],
+            "ret_final": r[7],
+            "peor_dd": r[8],
+            "ret_sp": r[9],
+            "dias_obj": r[10],
+            "cumplio": bool(r[11]),
+            "diagnostico": r[12],
+        })
+
     conn.close()
-    return calibracion, senales
+    return calibracion, senales, cohortes
 
 
 def agrupar_por_sector(items: list[dict], campo_valor: str = "var_pct") -> list[dict]:
@@ -667,18 +690,17 @@ def generar_dashboard():
     todos_los_tickers = tickers + [a["ticker"] for a in ACCIONES_ARGENTINA]
     fundamentales_map = obtener_fundamentales_con_cache(todos_los_tickers)
 
-    # --- EJECUTAR MODELO +10% (90D) Y CALIBRACIÓN SI CORRESPONDE ---
+    # --- EJECUTAR MODELO +10% (90D) Y SIMULACIÓN DE COHORTES ---
     try:
-        calibracion_actual, _ = obtener_datos_modelo_para_html()
-        # Calibrar automáticamente la primera vez o los lunes para recalibrar parámetros
+        calibracion_actual, _, cohortes_actuales = obtener_datos_modelo_para_html()
         es_lunes = datetime.datetime.now(datetime.timezone.utc).weekday() == 0
-        if not calibracion_actual or es_lunes:
-            modelo_alpha.calibrar_y_backtestear(tickers, guardar_en_db=True)
-        modelo_alpha.escanear_y_actualizar_senales_90d(tickers, fecha_rueda, cierres_hoy_map)
+        if not calibracion_actual or not cohortes_actuales or es_lunes:
+            modelo_alpha.calibrar_y_simular_cohortes(empresas, guardar_en_db=True)
+        modelo_alpha.escanear_y_actualizar_senales_90d(empresas, fecha_rueda, cierres_hoy_map)
     except Exception as e:
         logging.error(f"Error ejecutando modelo_alpha: {e}")
 
-    calibracion_modelo, senales_90d = obtener_datos_modelo_para_html()
+    calibracion_modelo, senales_90d, cohortes_sim = obtener_datos_modelo_para_html()
 
     sectores_sp_hoy = agrupar_por_sector(resultados, campo_valor="var_pct")
     sectores_sp_hist = agrupar_por_sector(resultados, campo_valor="ret_comp")
@@ -755,6 +777,7 @@ def generar_dashboard():
         detalle_empresas,
         calibracion_modelo,
         senales_90d,
+        cohortes_sim
     )
 
 
@@ -779,6 +802,7 @@ def renderizar_html(
     detalle_empresas: dict[str, dict],
     calibracion_modelo: list[dict],
     senales_90d: list[dict],
+    cohortes_sim: list[dict],
 ):
     ahora_ar = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime("%d/%m/%Y %H:%M ART")
     sp_clase = "up" if var_sp500 >= 0 else "down"
@@ -1248,13 +1272,55 @@ def renderizar_html(
       </div>
     </div>
 
-    <div id="sp-modelo" class="sub-panel">
-      <div style="margin-bottom:14px;">
+    <div id="sp-modelo" class="sub-panel"> 
+        cohortes_rows_html = ""
+        for c in cohortes_sim:
+            tk_esc = html.escape(c["ticker"])
+            nombre_emp = meta_por_ticker.get(c["ticker"], {}).get("nombre", c["ticker"])
+            max_cls = "up" if c["max_ret"] >= 10.0 else ("up" if c["max_ret"] > 0 else "down")
+            fin_cls = "up" if c["ret_final"] >= 0 else "down"
+            cohortes_rows_html += f"""
+            <tr class="clickable-row" onclick="abrirFicha('{tk_esc}')">
+                <td><strong>{c['fecha']}</strong><div class="sub-company">S&amp;P 90d: {c['ret_sp']:+.1f}%</div></td>
+                <td><strong>{tk_esc}</strong><div class="sub-company">{html.escape(nombre_emp)} · {html.escape(c['sector'])}</div></td>
+                <td><div style="font-size:0.82rem;">{html.escape(c['estrategia'])}</div><div class="sub-company">{html.escape(c['motivo'])}</div></td>
+                <td class="num">US$ {c['p_entrada']:.2f}</td>
+                <td class="num {max_cls}"><strong>{c['max_ret']:+.2f}%</strong></td>
+                <td class="num {fin_cls}">{c['ret_final']:+.2f}%</td>
+                <td class="num down">{c['peor_dd']:+.2f}%</td>
+                <td><strong>{html.escape(c['diagnostico'])}</strong></td>
+            </tr>
+            """
+        <div style="margin-bottom:14px;">
         <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">📐 Calibración Histórica (Backtest 2.5 años · Objetivo +10% en ≤90 días)</div>
         <div class="subtitle">Evalúa cuántas señales tocaron un cierre ≥ +10% dentro de los 90 días corridos posteriores, recortando el 5% superior e inferior de outliers.</div>
       </div>
       <div class="rankings-grid" style="margin-bottom:22px;">
         {calibracion_cards_html}
+      </div>
+
+      <div style="margin:26px 0 12px 0;">
+        <div style="font-weight:700; font-size:1.05rem;">🕰️ Viaje en el Tiempo · Simulación de Cohortes Pasadas (8 picks por fecha)</div>
+        <div class="subtitle">Finge estar parado en cada fecha histórica usando solo datos previos, selecciona 8 acciones diversificadas por sector y audita qué pasó en los 90 días reales siguientes.</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cohorte</th>
+              <th>Acción</th>
+              <th>Señal en ese día</th>
+              <th class="num">Entrada</th>
+              <th class="num">Máx 90d</th>
+              <th class="num">Cierre Día 90</th>
+              <th class="num">Peor Caída</th>
+              <th>Diagnóstico Real (Por qué cumplió o falló)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cohortes_rows_html if cohortes_rows_html else '<tr><td colspan="8" class="muted" style="text-align:center; padding:18px;">Se generará al correr el workflow.</td></tr>'}
+          </tbody>
+        </table>
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
