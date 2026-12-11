@@ -10,15 +10,14 @@ import yfinance as yf
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
 DB_PATH = "noticias_vistas.db"
-TARGET_PCT = 10.0          # Take-Profit Tramo 1 (días 1 a 30): +10%
-TARGET_PCT_EXT = 15.0      # Take-Profit Tramo 2 (días 31 a 90): +15%
-DIAS_TRAMO_1 = 30          # Corte de cambio de objetivo
-VENTANA_DIAS = 90          # Plazo máximo total: 90 días corridos (~63 ruedas)
+TARGET_PCT = 10.0          # Take-Profit objetivo: +10%
+STOP_LOSS_PCT = -8.0       # Stop-Loss de protección
+VENTANA_DIAS = 35          # Plazo operativo: 35 días corridos (~25 ruedas)
 MAX_SENALES_ACTIVAS = 10   # Cupo máximo de señales activas simultáneas en vivo
 MAX_TIPO2_POR_CORTE = 2    # Máximo de señales Tipo 2 ultra-robustas por corte/día
 MAX_MCAP_TIPO2 = 750e9     # Evita megacaps >750B en Tipo 2
+UMBRAL_PANICO_PCT = 75.0   # Bloquea compras si >= 75% del S&P 500 bajó en los últimos 5 días
 
-# Sectores defensivos de baja beta excluidos de Tipo 2 (en Tipo 1 sí entran si sobrerreaccionan)
 SECTORES_EXCLUIDOS_TIPO2 = {"Utilities", "Consumer Staples", "Real Estate"}
 
 # 18 ventanas semanales consecutivas (cada 7 días) cubriendo todo Ene–Abr 2025
@@ -137,107 +136,65 @@ def _calcular_indicadores_tecnicos(df_close: pd.DataFrame) -> dict[str, pd.DataF
     }
 
 
-def _evaluar_regimen_mercado(
-    sp_close: pd.Series,
-    sp_sma50: pd.Series,
-    sp_sma200: pd.Series,
-    sp_rsi: pd.Series,
-    sp_ret5d: pd.Series,
-    idx_pos: int,
-) -> dict:
-    """
-    Evalúa la salud y temperatura del S&P 500:
-    - sp_sano (para Tipo 1): S&P > SMA50 o rebote confirmado de 5d > +2.0% (evita caer en arranque de crisis).
-    - permitir_t2 (para Tipo 2): S&P no sobreextendido (RSI < 62 y < +7.5% sobre SMA200).
-    """
-    p_sp = float(sp_close.iloc[idx_pos])
-    s50_sp = float(sp_sma50.iloc[idx_pos]) if not np.isnan(sp_sma50.iloc[idx_pos]) else p_sp
-    s200_sp = float(sp_sma200.iloc[idx_pos]) if not np.isnan(sp_sma200.iloc[idx_pos]) else p_sp
-    rsi_sp = float(sp_rsi.iloc[idx_pos]) if not np.isnan(sp_rsi.iloc[idx_pos]) else 55.0
-    r5_sp = float(sp_ret5d.iloc[idx_pos]) if not np.isnan(sp_ret5d.iloc[idx_pos]) else 0.0
-    dist_sma200 = ((p_sp - s200_sp) / s200_sp) * 100.0 if s200_sp > 0 else 0.0
-
-    sp_sano = (p_sp > s50_sp) or (r5_sp > 2.0)
-
-    if rsi_sp >= 62.0 or dist_sma200 >= 7.5:
-        regimen = "SOBREEXTENDIDO"
-        permitir_t2 = False
-    elif p_sp < s200_sp or rsi_sp <= 45.0:
-        regimen = "CORREGIDO"
-        permitir_t2 = True
-    else:
-        regimen = "NEUTRAL"
-        permitir_t2 = True
-
-    return {
-        "regimen": regimen,
-        "sp_sano": sp_sano,
-        "permitir_t2": permitir_t2,
-    }
-
-
 def _simular_trade_con_salida(rets_fut: pd.Series, fechas_fut: pd.DatetimeIndex, fecha_entrada: pd.Timestamp) -> dict:
-    """
-    Regla escalonada SIN Stop-Loss fijo:
-    - Días 1 a 30: Take-Profit en +10%.
-    - Días 31 a 90: Si sigue abierta, exige Take-Profit en +15%.
-    - Si no toca ninguno de los dos objetivos, cierra al valor del día 90.
-    """
+    """Evalúa el trayecto día a día aplicando Take-Profit en +10% y Stop-Loss en -8% en 35 días."""
     max_ret = float(rets_fut.max())
     peor_dd = float(rets_fut.min())
     ret_fin_ventana = float(rets_fut.iloc[-1])
 
     cumplio_tp = False
     dias_obj = None
-    target_usado = TARGET_PCT
     retorno_estrategia = ret_fin_ventana
+    toco_sl_antes = False
 
     for dt, r_val in zip(fechas_fut, rets_fut):
         r_f = float(r_val)
-        dias_transc = int((dt - fecha_entrada).days)
-        target_vigente = TARGET_PCT if dias_transc <= DIAS_TRAMO_1 else TARGET_PCT_EXT
-
-        if r_f >= target_vigente:
+        if r_f <= STOP_LOSS_PCT and not cumplio_tp:
+            toco_sl_antes = True
+        if r_f >= TARGET_PCT:
             cumplio_tp = True
-            dias_obj = dias_transc
-            target_usado = target_vigente
-            retorno_estrategia = target_vigente
+            dias_obj = int((dt - fecha_entrada).days)
+            retorno_estrategia = TARGET_PCT
             break
+
+    if not cumplio_tp and toco_sl_antes:
+        retorno_estrategia = STOP_LOSS_PCT
 
     return {
         "cumplio": cumplio_tp,
         "dias_obj": dias_obj,
-        "target_usado": target_usado,
         "max_ret": max_ret,
         "peor_dd": peor_dd,
         "ret_fin": ret_fin_ventana,
         "ret_estrategia": round(retorno_estrategia, 2),
+        "toco_sl_antes": toco_sl_antes,
     }
 
 
 def _diagnosticar_resultado(sim: dict, ret_sp: float) -> str:
-    """Explica en lenguaje claro el resultado sin stop-loss fijo (regla +10% <=30d / +15% 31-90d)."""
+    """Explica en lenguaje claro el resultado dentro de la ventana de 35 días."""
     if sim["cumplio"]:
-        tramo = "Tramo 1 (+10%)" if sim["target_usado"] == TARGET_PCT else "Tramo 2 (+15%)"
-        nota_dd = f" · aguantó {sim['peor_dd']:.1f}%" if sim["peor_dd"] <= -8.0 else ""
-        return f"✅ {tramo} en {sim['dias_obj']}d{nota_dd} · Pico {sim['max_ret']:+.1f}%"
+        nota_sl = " (aguantó caída previa)" if sim["toco_sl_antes"] else " (limpio)"
+        return f"✅ TP +10% en {sim['dias_obj']}d{nota_sl} · Pico {sim['max_ret']:+.1f}%"
     if ret_sp <= -5.0 and sim["max_ret"] < 5.0:
-        return f"❌ Arrastre mercado (S&P {ret_sp:.1f}% · cierre 90d: {sim['ret_fin']:+.1f}%)"
-    if sim["max_ret"] >= 8.0:
-        return f"⚠️ Se quedó corta (máx {sim['max_ret']:+.1f}%, cierre 90d: {sim['ret_fin']:+.1f}%)"
-    return f"❌ Sin impulso en 90d (máx {sim['max_ret']:+.1f}%, cierre 90d: {sim['ret_fin']:+.1f}%)"
+        return f"❌ Arrastre mercado (S&P {ret_sp:.1f}% · Máx {sim['max_ret']:+.1f}%)"
+    if sim["max_ret"] >= 6.5:
+        return f"⚠️ Se quedó corta en 35d (máx {sim['max_ret']:+.1f}%)"
+    if sim["peor_dd"] <= -10.0 and sim["max_ret"] < 3.0:
+        return f"❌ Cuchillo cayendo (mín {sim['peor_dd']:.1f}%)"
+    return f"❌ Sin impulso en 35d (máx {sim['max_ret']:+.1f}%, cierre 35d: {sim['ret_fin']:+.1f}%)"
 
 
 def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool = True) -> dict:
     """
-    1. Calibra Tipo 1 (Sobrerreacción filtrada por sp_sano) y Tipo 2 (Francotirador Tendencia).
-    2. Simula las 18 ventanas semanales de Ene–Abr 2025 con salida escalonada (+10% <=30d / +15% 31-90d) y sin Stop-Loss.
+    1. Calibra Tipo 1 y Tipo 2 bloqueando días donde >= 75% de las empresas del S&P 500 bajaron en los últimos 5 días.
+    2. Simula las 18 ventanas semanales de Ene–Abr 2025 con TP +10% / SL -8% en 35 días.
     """
     tickers_sp500 = [e["ticker"] for e in empresas_sp500]
     sector_map = {e["ticker"]: e["sector"] for e in empresas_sp500}
     nombre_map = {e["ticker"]: e["nombre"] for e in empresas_sp500}
 
-    logging.info("Descargando 3 años de cierres diarios + ^GSPC para calibración y simulación (90d sin SL)...")
+    logging.info("Descargando 3 años de cierres diarios + ^GSPC para calibración y amplitud S&P 500...")
     dl_list = list(set(tickers_sp500 + ["^GSPC"]))
     data = yf.download(dl_list, period="3y", interval="1d", progress=False, threads=True)["Close"]
     data = data.ffill().dropna(axis=1, thresh=450)
@@ -247,13 +204,11 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
         return {}
 
     sp_series = data["^GSPC"].dropna()
-    sp_ind = _calcular_indicadores_tecnicos(sp_series.to_frame("SP"))
-    sp_sma50 = sp_ind["sma50"]["SP"]
-    sp_sma200 = sp_ind["sma200"]["SP"]
-    sp_rsi = sp_ind["rsi"]["SP"]
-    sp_ret5d = sp_ind["ret_5d"]["SP"]
+    df_c_all = data.drop(columns=["^GSPC"], errors="ignore")
 
-    df_c = data.drop(columns=["^GSPC"], errors="ignore")
+    # Amplitud de mercado sobre TODO el universo S&P 500: % de acciones que bajaron en los últimos 5 días
+    ret_5d_universo = (df_c_all / df_c_all.shift(5) - 1.0) * 100.0
+    pct_bajando_5d = (ret_5d_universo < 0.0).mean(axis=1) * 100.0
 
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
@@ -273,31 +228,28 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             continue
     conn.close()
 
-    cols_validas = [c for c in df_c.columns if not tickers_sanos or c in tickers_sanos]
-    df_c = df_c[cols_validas]
+    cols_validas = [c for c in df_c_all.columns if not tickers_sanos or c in tickers_sanos]
+    df_c = df_c_all[cols_validas]
     ind = _calcular_indicadores_tecnicos(df_c)
 
-    ruedas_ventana = 63  # ~90 días corridos
+    ruedas_ventana = 25  # ~35 días corridos
     total_filas = len(df_c)
-    if total_filas < 280:
+    if total_filas < 250:
         return {}
 
     indices_eval = list(range(200, total_filas - ruedas_ventana, 5))
 
-    # --- 1. CALIBRACIÓN TIPO 1 (SOBRERREACCIÓN CON FILTRO DE SALUD DEL S&P 500) ---
+    # --- 1. CALIBRACIÓN TIPO 1 (CON FILTRO DE AMPLITUD: BLOQUEA SI >= 75% DEL S&P BAJÓ EN 5D) ---
     params_t1 = {
         "caida_10d_max": -8.0,
         "rsi_max": 35.0,
         "rebote_1d": True,
         "piso_sma200": 0.85,
-        "sp_sano": True,
+        "max_pct_sp_bajando_5d": UMBRAL_PANICO_PCT,
     }
     eventos_t1 = []
     for idx in indices_eval:
-        fecha_ts = df_c.index[idx]
-        sp_pos = int(sp_series.index.get_indexer([fecha_ts], method="nearest")[0])
-        reg = _evaluar_regimen_mercado(sp_series, sp_sma50, sp_sma200, sp_rsi, sp_ret5d, sp_pos)
-        if not reg["sp_sano"]:
+        if float(pct_bajando_5d.iloc[idx]) >= UMBRAL_PANICO_PCT:
             continue
 
         cond = (
@@ -312,7 +264,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             if futuro.empty or p_ent <= 0:
                 continue
             rets_fut = (futuro / p_ent - 1.0) * 100.0
-            sim = _simular_trade_con_salida(rets_fut, futuro.index, fecha_ts)
+            sim = _simular_trade_con_salida(rets_fut, futuro.index, df_c.index[idx])
             eventos_t1.append({
                 "max_ret": round(sim["max_ret"], 2),
                 "min_ret": round(sim["peor_dd"], 2),
@@ -351,10 +303,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
     ]
     eventos_t2 = []
     for idx in indices_eval:
-        fecha_ts = df_c.index[idx]
-        sp_pos = int(sp_series.index.get_indexer([fecha_ts], method="nearest")[0])
-        reg = _evaluar_regimen_mercado(sp_series, sp_sma50, sp_sma200, sp_rsi, sp_ret5d, sp_pos)
-        if not reg["permitir_t2"]:
+        if float(pct_bajando_5d.iloc[idx]) >= UMBRAL_PANICO_PCT:
             continue
 
         cond2 = (
@@ -372,7 +321,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             if futuro.empty or p_ent <= 0:
                 continue
             rets_fut = (futuro / p_ent - 1.0) * 100.0
-            sim = _simular_trade_con_salida(rets_fut, futuro.index, fecha_ts)
+            sim = _simular_trade_con_salida(rets_fut, futuro.index, df_c.index[idx])
             eventos_t2.append({
                 "max_ret": round(sim["max_ret"], 2),
                 "min_ret": round(sim["peor_dd"], 2),
@@ -396,7 +345,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             "med_dias": int(dias_v2.median()) if not dias_v2.empty else None,
         }
 
-    # --- 3. SIMULACIÓN DE COHORTES (18 SEMANAS ENE–ABR 2025) ---
+    # --- 3. SIMULACIÓN DE COHORTES (18 SEMANAS ENE–ABR 2025 CON AMPLITUD DE MERCADO) ---
     registros_cohortes = []
     fechas_dt_index = pd.to_datetime(df_c.index)
 
@@ -410,6 +359,14 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
         if idx < 200 or idx + ruedas_ventana >= total_filas:
             continue
 
+        pct_rojo_sp = float(pct_bajando_5d.iloc[idx])
+        if pct_rojo_sp >= UMBRAL_PANICO_PCT:
+            logging.info(
+                f"Cohorte {fecha_real_ts.strftime('%Y-%m-%d')} BLOQUEADA por amplitud: "
+                f"{pct_rojo_sp:.1f}% del S&P 500 bajó en los últimos 5d."
+            )
+            continue
+
         fecha_cohorte = fecha_real_ts.strftime("%Y-%m-%d")
         if fecha_cohorte != fecha_objetivo_str:
             fecha_cohorte = f"{fecha_objetivo_str} (rueda {fecha_cohorte[5:]})"
@@ -417,9 +374,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
         sp_idx_pos = int(sp_series.index.get_indexer([fecha_real_ts], method="nearest")[0])
         sp_ent = float(sp_series.iloc[sp_idx_pos])
         sp_fin = float(sp_series.iloc[min(len(sp_series) - 1, sp_idx_pos + ruedas_ventana)])
-        ret_sp_90d = ((sp_fin - sp_ent) / sp_ent) * 100.0 if sp_ent > 0 else 0.0
-
-        reg = _evaluar_regimen_mercado(sp_series, sp_sma50, sp_sma200, sp_rsi, sp_ret5d, sp_idx_pos)
+        ret_sp_35d = ((sp_fin - sp_ent) / sp_ent) * 100.0 if sp_ent > 0 else 0.0
 
         candidatas_t1 = []
         candidatas_t2 = []
@@ -439,22 +394,21 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
             sec = sector_map.get(tk, "Otros")
 
-            # TIPO 1: Solo cuando sp_sano es True (S&P > SMA50 o rebote 5d > +2%)
-            if reg["sp_sano"] and r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.85:
+            # TIPO 1: Oportunidad de Sobrerreacción con primer rebote (amplitud S&P < 75% en rojo)
+            if r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.85:
                 conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v) + r1 * 1.5)
                 candidatas_t1.append({
                     "ticker": tk,
                     "empresa_key": _clave_empresa_unica(tk, nombre_map),
                     "sector": sec,
                     "estrategia": "TIPO 1 · Oportunidad",
-                    "motivo": f"Caída 10d: {r10:.1f}% · Rebote: +{r1:.1f}% · RSI: {rsi_v:.0f}",
+                    "motivo": f"Caída 10d: {r10:.1f}% · Rebote: +{r1:.1f}% · RSI: {rsi_v:.0f} (S&P rojo 5d: {pct_rojo_sp:.0f}%)",
                     "confianza": round(conf, 1),
                     "precio": p_hoy,
                 })
-            # TIPO 2: Solo ultra-robustas (sin defensivos, RSI 54-59, acelerando 5d, S&P no sobreextendido)
+            # TIPO 2: Francotirador Tendencia (máximo 2, sin defensivos, acelerando 5d)
             elif (
-                reg["permitir_t2"]
-                and sec not in SECTORES_EXCLUIDOS_TIPO2
+                sec not in SECTORES_EXCLUIDOS_TIPO2
                 and mcap_map.get(tk, 0) <= MAX_MCAP_TIPO2
                 and p_hoy > s50 > s200
                 and 9.0 <= r30 <= 18.0
@@ -467,7 +421,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                     "empresa_key": _clave_empresa_unica(tk, nombre_map),
                     "sector": sec,
                     "estrategia": "TIPO 2 · Selectiva",
-                    "motivo": f"Suba 30d: +{r30:.1f}% · 5d: +{r5:.1f}% · RSI: {rsi_v:.0f}",
+                    "motivo": f"Suba 30d: +{r30:.1f}% · 5d: +{r5:.1f}% · RSI: {rsi_v:.0f} (S&P rojo 5d: {pct_rojo_sp:.0f}%)",
                     "confianza": round(conf, 1),
                     "precio": p_hoy,
                 })
@@ -502,7 +456,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                 continue
             rets_fut = (futuro / p_ent - 1.0) * 100.0
             sim = _simular_trade_con_salida(rets_fut, futuro.index, fecha_real_ts)
-            diag = _diagnosticar_resultado(sim, ret_sp_90d)
+            diag = _diagnosticar_resultado(sim, ret_sp_35d)
 
             registros_cohortes.append((
                 fecha_cohorte,
@@ -514,7 +468,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                 round(sim["max_ret"], 2),
                 sim["ret_estrategia"],
                 round(sim["peor_dd"], 2),
-                round(ret_sp_90d, 2),
+                round(ret_sp_35d, 2),
                 sim["dias_obj"],
                 1 if sim["cumplio"] else 0,
                 diag,
@@ -566,7 +520,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                 registros_cohortes,
                 columns=[
                     "cohorte", "ticker", "sector", "estrategia", "motivo", "entrada",
-                    "max_ret", "ret_regla", "peor_dd", "sp_90d", "dias_obj", "cumplio", "diag"
+                    "max_ret", "ret_regla", "peor_dd", "sp_35d", "dias_obj", "cumplio", "diag"
                 ],
             )
             for est, grp in df_res.groupby("estrategia"):
@@ -580,7 +534,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
         conn.commit()
         conn.close()
-        logging.info(f"Simulación 90d sin SL (v6): {len(registros_cohortes)} señales auditadas.")
+        logging.info(f"Simulación 35d con amplitud S&P 500 (v7): {len(registros_cohortes)} señales auditadas.")
 
     return {"tipo_1": mejor_t1, "tipo_2": mejor_t2}
 
@@ -591,8 +545,8 @@ def escanear_y_actualizar_senales_90d(
     cierres_hoy: dict[str, float],
 ):
     """
-    1. Audita señales EN_CURSO en ventana de 90 días corridos (+10% <=30d, +15% 31-90d, sin SL fijo).
-    2. Publica en vivo las Oportunidades Tipo 1 (solo si sp_sano) + hasta 2 Tipo 2 ultra-robustas.
+    1. Audita señales EN_CURSO en ventana de 35 días corridos (TP +10% o vencimiento por tiempo).
+    2. Publica nuevas oportunidades solo si < 75% de las empresas del S&P 500 bajaron en los últimos 5 días.
     """
     if not fecha_rueda or not cierres_hoy:
         return
@@ -622,16 +576,13 @@ def escanear_y_actualizar_senales_90d(
         d_venc = datetime.date.fromisoformat(f_venc)
         dias = (d_hoy - d_sen).days
 
-        target_pct_hoy = TARGET_PCT if dias <= DIAS_TRAMO_1 else TARGET_PCT_EXT
-        p_obj_dinamico = p_ent * (1.0 + target_pct_hoy / 100.0)
-
         max_c = max(max_c_prev or p_ent, p_act)
         f_max = fecha_rueda if p_act >= (max_c_prev or p_ent) else (f_max_prev or fecha_rueda)
         max_ret = ((max_c - p_ent) / p_ent) * 100.0
         ret_hoy = ((p_act - p_ent) / p_ent) * 100.0
         peor_dd = min(peor_dd_prev if peor_dd_prev is not None else 0.0, ret_hoy)
 
-        if p_act >= p_obj_dinamico:
+        if p_act >= p_obj or max_c >= p_obj:
             nuevo_estado = "OBJETIVO_CUMPLIDO"
         elif d_hoy > d_venc or dias >= VENTANA_DIAS:
             nuevo_estado = "VENCIDA_SIN_OBJETIVO"
@@ -641,12 +592,11 @@ def escanear_y_actualizar_senales_90d(
         cur.execute(
             """
             UPDATE senales_90d
-            SET precio_objetivo = ?, cierre_actual = ?, max_cierre_alcanzado = ?, fecha_max_cierre = ?,
+            SET cierre_actual = ?, max_cierre_alcanzado = ?, fecha_max_cierre = ?,
                 max_retorno_pct = ?, peor_caida_pct = ?, dias_transcurridos = ?, estado = ?
             WHERE fecha_senal = ? AND ticker = ?
             """,
             (
-                round(p_obj_dinamico, 2),
                 round(p_act, 2),
                 round(max_c, 2),
                 f_max,
@@ -664,23 +614,20 @@ def escanear_y_actualizar_senales_90d(
     cupos_libres = max(0, MAX_SENALES_ACTIVAS - activas_actuales)
 
     if cupos_libres > 0:
-        dl_rec = list(set(tickers_sp500 + ["^GSPC"]))
-        data_rec = yf.download(dl_rec, period="1y", interval="1d", progress=False, threads=True)["Close"]
+        data_rec = yf.download(tickers_sp500, period="1y", interval="1d", progress=False, threads=True)["Close"]
         data_rec = data_rec.ffill().dropna(axis=1, thresh=180)
 
-        reg = {"regimen": "NEUTRAL", "sp_sano": True, "permitir_t2": True}
-        if "^GSPC" in data_rec.columns:
-            sp_rec = data_rec["^GSPC"].dropna()
-            sp_ind_rec = _calcular_indicadores_tecnicos(sp_rec.to_frame("SP"))
-            reg = _evaluar_regimen_mercado(
-                sp_rec,
-                sp_ind_rec["sma50"]["SP"],
-                sp_ind_rec["sma200"]["SP"],
-                sp_ind_rec["rsi"]["SP"],
-                sp_ind_rec["ret_5d"]["SP"],
-                len(sp_rec) - 1,
+        ret_5d_uni = (data_rec / data_rec.shift(5) - 1.0) * 100.0
+        pct_rojo_hoy = float((ret_5d_uni.iloc[-1] < 0.0).mean() * 100.0)
+
+        if pct_rojo_hoy >= UMBRAL_PANICO_PCT:
+            logging.info(
+                f"Radar en pausa hoy ({fecha_rueda}): {pct_rojo_hoy:.1f}% del S&P 500 bajó en los últimos 5d "
+                f"(umbral {UMBRAL_PANICO_PCT:.0f}%)."
             )
-            data_rec = data_rec.drop(columns=["^GSPC"], errors="ignore")
+            conn.commit()
+            conn.close()
+            return
 
         ind = _calcular_indicadores_tecnicos(data_rec)
 
@@ -729,8 +676,8 @@ def escanear_y_actualizar_senales_90d(
             if (roe is not None and roe < 0.05) or (margen is not None and margen < 0.0):
                 continue
 
-            # TIPO 1: Solo si sp_sano es True (S&P > SMA50 o rebote 5d > +2%)
-            if reg["sp_sano"] and r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.85:
+            # TIPO 1: Oportunidad de Sobrerreacción con primer día de rebote
+            if r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.85:
                 confianza = min(98.0, 62.0 + abs(r10_hoy) + max(0.0, 35.0 - rsi_hoy) + r1_hoy * 1.5 + min(15.0, upside * 0.4))
                 candidatas_t1.append({
                     "ticker": tk,
@@ -743,8 +690,7 @@ def escanear_y_actualizar_senales_90d(
                 })
             # TIPO 2: Francotirador Tendencia (máximo 2, sin defensivos, acelerando 5d)
             elif (
-                reg["permitir_t2"]
-                and sec not in SECTORES_EXCLUIDOS_TIPO2
+                sec not in SECTORES_EXCLUIDOS_TIPO2
                 and mcap <= MAX_MCAP_TIPO2
                 and p_hoy > sma50_hoy > sma200_hoy
                 and 9.0 <= r30_hoy <= 18.0
@@ -818,7 +764,7 @@ def escanear_y_actualizar_senales_90d(
                 """,
                 nuevos_reg,
             )
-            logging.info(f"Modelo +10%/+15% (90d): Agregadas {len(nuevos_reg)} oportunidades.")
+            logging.info(f"Modelo +10% (35d): Agregadas {len(nuevos_reg)} oportunidades (S&P rojo 5d: {pct_rojo_hoy:.0f}%).")
 
     conn.commit()
     conn.close()
