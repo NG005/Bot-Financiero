@@ -21,7 +21,9 @@ MAX_MCAP_TIPO2 = 750e9     # Evita megacaps >750B en Tipo 2
 # Parámetros del filtro estructural de Máximos Históricos (ATH) del S&P 500
 TECHO_DIST_MAX_PCT = -2.0       # A menos de 2% del ATH = pegado al techo
 TECHO_SUBA_1M_MIN_PCT = 2.0     # + suba > 2% en 21 ruedas = techo sobreextendido
-CUARENTENA_CAIDA_PCT = -5.0     # Si toca ATH reciente y cae > 5% -> cuarentena
+TECHO_RECIENTE_DIAS = 15        # Si marcó ATH en los últimos 15 días corridos...
+TECHO_RECIENTE_MIN_CORR = -3.5  # ...exige al menos -3.5% de corrección antes de comprar
+CUARENTENA_CAIDA_PCT = -4.5     # Si toca ATH reciente y cae >= 4.5% -> cuarentena
 CUARENTENA_DIAS = 45            # Duración de cuarentena en días corridos
 CAPITULACION_ESCAPE_PCT = -15.0 # Escape de cuarentena si cae >= 15% desde ATH y frena caída
 
@@ -147,7 +149,8 @@ def _evaluar_salud_indice_ath(sp_series: pd.Series, idx_pos: int) -> dict:
     """
     Evalúa la valuación relativa del S&P 500 contra su Máximo Histórico (ATH) y su valor de hace 1 mes:
     1. Techo sobreextendido: dist_ath >= -2.0% Y ret_1m > +2.0% -> BLOQUEADO.
-    2. Cuarentena post-techo: si marcó ATH en los últimos 30 días corridos y cayó > 5% desde ese techo,
+    2. Techo recién marcado (<= 15d) sin corregir al menos -3.5% -> BLOQUEADO (limpia arranque de corrección).
+    3. Cuarentena post-techo: si marcó ATH reciente y cayó >= 4.5% desde ese techo,
        bloquea durante 45 días corridos desde el techo, SALVO que caiga >= 15% y frene (ret_3d > 0).
     """
     p_hoy = float(sp_series.iloc[idx_pos])
@@ -176,9 +179,17 @@ def _evaluar_salud_indice_ath(sp_series: pd.Series, idx_pos: int) -> dict:
             "dist_ath": round(dist_ath_pct, 1),
         }
 
-    # 2. Cuarentena de 45 días tras romper -5% desde un máximo histórico reciente
+    # 2. Bloqueo tras techo muy reciente (<= 15d) que todavía no corrigió al menos -3.5%
+    if dias_desde_ath <= TECHO_RECIENTE_DIAS and dist_ath_pct > TECHO_RECIENTE_MIN_CORR:
+        return {
+            "permitir": False,
+            "estado": "TECHO_RECIENTE",
+            "motivo": f"ATH hace {dias_desde_ath}d ({dist_ath_pct:+.1f}% vs ATH, requiere <= {TECHO_RECIENTE_MIN_CORR:.1f}%)",
+            "dist_ath": round(dist_ath_pct, 1),
+        }
+
+    # 3. Cuarentena de 45 días tras romper -4.5% desde un máximo histórico reciente
     if dist_ath_pct <= CUARENTENA_CAIDA_PCT and dias_desde_ath <= CUARENTENA_DIAS:
-        # Escape por capitulación fuerte (-15% o más desde ATH) + freno de caída (ret_3d > 0)
         if dist_ath_pct <= CAPITULACION_ESCAPE_PCT and ret_3d_pct > 0.0:
             return {
                 "permitir": True,
