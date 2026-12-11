@@ -695,7 +695,7 @@ def generar_dashboard():
         calibracion_actual, _, cohortes_actuales = obtener_datos_modelo_para_html()
         es_lunes = datetime.datetime.now(datetime.timezone.utc).weekday() == 0
         # Si todavía no se generó la simulación de 80 filas (4 fechas x 20), la ejecuta ahora
-        if not calibracion_actual or len(cohortes_actuales) < 40 or es_lunes:
+        if True:
             modelo_alpha.calibrar_y_simular_cohortes(empresas, guardar_en_db=True)
         modelo_alpha.escanear_y_actualizar_senales_90d(empresas, fecha_rueda, cierres_hoy_map)
     except Exception as e:
