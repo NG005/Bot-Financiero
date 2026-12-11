@@ -20,7 +20,24 @@ OUTPUT_HTML = "index.html"
 THRESHOLD_SP500 = 6.0  # Umbral +-6% para S&P 500
 THRESHOLD_ARG = 5.0    # Umbral +-5% para ADRs y Merval
 DIAS_HISTORICO = 30
-MAX_FUNDAMENTALES_POR_CORRIDA = 120  # Lote máximo por ejecución para no saturar Yahoo
+MAX_FUNDAMENTALES_POR_CORRIDA = 140
+
+# Factores de conversión (acciones locales por cada 1 ADR) para calcular CCL implícito
+PARES_CCL = [
+    {"adr": "GGAL", "local": "GGAL.BA", "factor": 10},
+    {"adr": "YPF", "local": "YPFD.BA", "factor": 1},
+    {"adr": "BMA", "local": "BMA.BA", "factor": 10},
+    {"adr": "PAM", "local": "PAMP.BA", "factor": 25},
+    {"adr": "BBAR", "local": "BBAR.BA", "factor": 3},
+    {"adr": "CEPU", "local": "CEPU.BA", "factor": 10},
+    {"adr": "TGS", "local": "TGSU2.BA", "factor": 5},
+    {"adr": "EDN", "local": "EDN.BA", "factor": 20},
+    {"adr": "LOMA", "local": "LOMA.BA", "factor": 5},
+    {"adr": "SUPV", "local": "SUPV.BA", "factor": 5},
+    {"adr": "TEO", "local": "TECO2.BA", "factor": 5},
+    {"adr": "CRESY", "local": "CRES.BA", "factor": 10},
+    {"adr": "IRS", "local": "IRSA.BA", "factor": 10},
+]
 
 ACCIONES_ARGENTINA = [
     # ADRs en Wall Street (USD)
@@ -94,20 +111,23 @@ def inicializar_db_historico():
 
 
 def obtener_fundamentales_con_cache(tickers: list[str]) -> dict[str, dict]:
-    """Lee fundamentales desde SQLite y descarga en lote solo los que falten."""
+    """Lee fundamentales desde SQLite y descarga en lote los que falten (incluyendo 52W High/Low)."""
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
     cur.execute("SELECT ticker, datos_json FROM fundamentales_cache")
     cache: dict[str, dict] = {}
     for tk, raw in cur.fetchall():
         try:
-            cache[tk] = json.loads(raw)
+            parsed = json.loads(raw)
+            # Re-descargar solo si falta el campo nuevo w52_high o si está vacío
+            if any(v is not None and v != "" for v in parsed.values()) and "w52_high" in parsed:
+                cache[tk] = parsed
         except Exception:
             continue
 
     faltantes = [t for t in tickers if t not in cache][:MAX_FUNDAMENTALES_POR_CORRIDA]
     if faltantes:
-        logging.info(f"Descargando fundamentales de {len(faltantes)} empresas nuevas (caché actual: {len(cache)})...")
+        logging.info(f"Descargando fundamentales de {len(faltantes)} empresas (caché actualizado: {len(cache)})...")
         ahora = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         nuevos_registros = []
         for t in faltantes:
@@ -123,18 +143,22 @@ def obtener_fundamentales_con_cache(tickers: list[str]) -> dict[str, dict]:
                     "deuda_eq": info.get("debtToEquity"),
                     "div_yield": info.get("dividendYield"),
                     "target": info.get("targetMeanPrice"),
+                    "w52_high": info.get("fiftyTwoWeekHigh"),
+                    "w52_low": info.get("fiftyTwoWeekLow"),
                     "industria": info.get("industry", ""),
                 }
             except Exception:
                 f_data = {}
             cache[t] = f_data
-            nuevos_registros.append((t, json.dumps(f_data, ensure_ascii=False), ahora))
+            if any(v is not None and v != "" for v in f_data.values()):
+                nuevos_registros.append((t, json.dumps(f_data, ensure_ascii=False), ahora))
 
-        cur.executemany(
-            "INSERT OR REPLACE INTO fundamentales_cache (ticker, datos_json, actualizado_en) VALUES (?, ?, ?)",
-            nuevos_registros,
-        )
-        conn.commit()
+        if nuevos_registros:
+            cur.executemany(
+                "INSERT OR REPLACE INTO fundamentales_cache (ticker, datos_json, actualizado_en) VALUES (?, ?, ?)",
+                nuevos_registros,
+            )
+            conn.commit()
 
     conn.close()
     return cache
@@ -242,8 +266,8 @@ def buscar_noticia_google_rss(ticker: str, nombre: str, idioma: str = "en") -> d
 
 def guardar_historico_y_calcular_rankings(
     fecha_rueda: str, resultados: list[dict], var_sp500: float
-) -> tuple[dict[str, int], list[dict], list[dict], dict[str, float], dict[str, list[dict]]]:
-    """Guarda la rueda en SQLite y devuelve volatilidad, rankings compuestos y series de precios."""
+) -> tuple[dict[str, int], list[dict], list[dict], dict[str, float], dict[str, list[dict]], dict[str, float]]:
+    """Guarda la rueda en SQLite y devuelve volatilidad, rankings compuestos, series de precios y serie benchmark."""
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
@@ -283,7 +307,7 @@ def guardar_historico_y_calcular_rankings(
 
     if not fechas:
         conn.close()
-        return {}, [], [], {}, {}
+        return {}, [], [], {}, {}, {}
 
     placeholders = ",".join("?" for _ in fechas)
 
@@ -308,7 +332,9 @@ def guardar_historico_y_calcular_rankings(
         tuple(fechas),
     )
     series_por_ticker: dict[str, list[dict]] = {}
+    sp_var_por_fecha: dict[str, float] = {}
     for f_str, tk, c_val, v_pct, v_sp in cur.fetchall():
+        sp_var_por_fecha[f_str] = v_sp
         series_por_ticker.setdefault(tk, []).append({
             "f": f_str,
             "c": round(c_val, 2),
@@ -317,6 +343,13 @@ def guardar_historico_y_calcular_rankings(
         })
 
     conn.close()
+
+    # Reconstruir índice base 100 del S&P 500 por fecha para comparar en el gráfico SVG
+    sp_idx_por_fecha: dict[str, float] = {}
+    nivel_sp = 100.0
+    for f_ord in sorted(sp_var_por_fecha.keys()):
+        nivel_sp *= (1.0 + sp_var_por_fecha[f_ord] / 100.0)
+        sp_idx_por_fecha[f_ord] = round(nivel_sp, 4)
 
     min_ruedas = max(1, num_ruedas // 2)
     ranking = []
@@ -340,7 +373,7 @@ def guardar_historico_y_calcular_rankings(
 
     overperformers = sorted(ranking, key=lambda x: x["alpha_comp"], reverse=True)[:10]
     underperformers = sorted(ranking, key=lambda x: x["alpha_comp"])[:10]
-    return volatilidad_map, overperformers, underperformers, retorno_compuesto_map, series_por_ticker
+    return volatilidad_map, overperformers, underperformers, retorno_compuesto_map, series_por_ticker, sp_idx_por_fecha
 
 
 def agrupar_por_sector(items: list[dict], campo_valor: str = "var_pct") -> list[dict]:
@@ -375,8 +408,8 @@ def agrupar_por_sector(items: list[dict], campo_valor: str = "var_pct") -> list[
     return resumen_sectores
 
 
-def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict], float, float, str, dict[str, list[dict]]]:
-    """Descarga cotizaciones de los últimos 15 días de ADRs + Merval + ARGT."""
+def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict], float, float, str, dict[str, list[dict]], dict[str, float], float, dict[str, dict]]:
+    """Descarga cotizaciones de los últimos 15 días de ADRs + Merval + ARGT y calcula Dólar CCL implícito."""
     tickers_arg = [a["ticker"] for a in ACCIONES_ARGENTINA]
     meta_arg = {a["ticker"]: a for a in ACCIONES_ARGENTINA}
     logging.info(f"Descargando cotizaciones de {len(tickers_arg)} activos argentinos + ARGT...")
@@ -393,8 +426,11 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
     cierre_argt = 0.0
     var_argt = 0.0
     fecha_arg = ""
+    argt_por_fecha: dict[str, float] = {}
     try:
         df_argt = data["ARGT"].dropna(subset=["Close"])
+        for idx_dt, row_dt in df_argt.tail(10).iterrows():
+            argt_por_fecha[idx_dt.strftime("%Y-%m-%d")] = round(float(row_dt["Close"]), 4)
         if len(df_argt) >= 2:
             cierre_argt = float(df_argt["Close"].iloc[-1])
             prev_argt = float(df_argt["Close"].iloc[-2])
@@ -405,6 +441,7 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
 
     resultados_arg = []
     series_arg: dict[str, list[dict]] = {}
+    cierres_arg: dict[str, float] = {}
 
     for t in tickers_arg:
         try:
@@ -415,11 +452,11 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
             cierre_previo = float(df_t["Close"].iloc[-2])
             if cierre_previo == 0:
                 continue
+            cierres_arg[t] = cierre_actual
             var_pct = ((cierre_actual - cierre_previo) / cierre_previo) * 100.0
             if not fecha_arg:
                 fecha_arg = df_t.index[-1].strftime("%Y-%m-%d")
 
-            # Guardar mini-serie de los últimos 10 días de cotización para el modal
             puntos = []
             for idx_dt, row_dt in df_t.tail(10).iterrows():
                 puntos.append({"f": idx_dt.strftime("%Y-%m-%d"), "c": round(float(row_dt["Close"]), 2)})
@@ -447,12 +484,31 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
         except Exception:
             continue
 
+    # Calcular Dólar CCL implícito promedio y por par ADR/Local
+    ccl_valores = []
+    ccl_por_ticker: dict[str, dict] = {}
+    for par in PARES_CCL:
+        adr_t = par["adr"]
+        loc_t = par["local"]
+        fac = par["factor"]
+        if adr_t in cierres_arg and loc_t in cierres_arg and cierres_arg[adr_t] > 0:
+            ccl_implicito = (cierres_arg[loc_t] * fac) / cierres_arg[adr_t]
+            if 500 < ccl_implicito < 5000:
+                ccl_valores.append(ccl_implicito)
+                ccl_por_ticker[adr_t] = {"ccl": round(ccl_implicito, 2), "par": loc_t}
+                ccl_por_ticker[loc_t] = {"ccl": round(ccl_implicito, 2), "par": adr_t}
+
+    ccl_promedio = (sum(ccl_valores) / len(ccl_valores)) if ccl_valores else 0.0
+    if ccl_promedio > 0:
+        for tk, info_ccl in ccl_por_ticker.items():
+            info_ccl["brecha_pct"] = round(((info_ccl["ccl"] - ccl_promedio) / ccl_promedio) * 100.0, 2)
+
     resultados_arg.sort(key=lambda x: x["var_pct"], reverse=True)
     movers_arg = [r for r in resultados_arg if abs(r["var_pct"]) >= THRESHOLD_ARG]
     movers_arg.sort(key=lambda x: abs(x["var_pct"]), reverse=True)
 
-    logging.info(f"Argentina | ARGT: {var_argt:+.2f}% | Procesados: {len(resultados_arg)} | Movers >= +-5%: {len(movers_arg)}")
-    return resultados_arg, movers_arg, cierre_argt, var_argt, fecha_arg, series_arg
+    logging.info(f"Argentina | ARGT: {var_argt:+.2f}% | CCL implícito: ${ccl_promedio:,.2f} | Procesados: {len(resultados_arg)}")
+    return resultados_arg, movers_arg, cierre_argt, var_argt, fecha_arg, series_arg, argt_por_fecha, ccl_promedio, ccl_por_ticker
 
 
 def generar_dashboard():
@@ -514,7 +570,7 @@ def generar_dashboard():
         except Exception:
             continue
 
-    volatilidad_map, overperformers, underperformers, retorno_compuesto_map, series_sp = (
+    volatilidad_map, overperformers, underperformers, retorno_compuesto_map, series_sp, sp_idx_por_fecha = (
         guardar_historico_y_calcular_rankings(fecha_rueda, resultados, var_sp500)
     )
 
@@ -526,9 +582,18 @@ def generar_dashboard():
     movers_6 = [r for r in resultados if abs(r["var_pct"]) >= THRESHOLD_SP500]
     movers_6.sort(key=lambda x: abs(x["var_pct"]), reverse=True)
 
-    resultados_arg, movers_arg, cierre_argt, var_argt, fecha_arg, series_arg = procesar_argentina(noticias)
+    (
+        resultados_arg,
+        movers_arg,
+        cierre_argt,
+        var_argt,
+        fecha_arg,
+        series_arg,
+        argt_por_fecha,
+        ccl_promedio,
+        ccl_por_ticker,
+    ) = procesar_argentina(noticias)
 
-    # Caché de fundamentales (descarga única en lotes)
     todos_los_tickers = tickers + [a["ticker"] for a in ACCIONES_ARGENTINA]
     fundamentales_map = obtener_fundamentales_con_cache(todos_los_tickers)
 
@@ -536,10 +601,11 @@ def generar_dashboard():
     sectores_sp_hist = agrupar_por_sector(resultados, campo_valor="ret_comp")
     sectores_arg_hoy = agrupar_por_sector(resultados_arg, campo_valor="var_pct")
 
-    # Armar diccionario compacto para el modal JS
     detalle_empresas: dict[str, dict] = {}
     for r in resultados:
         tk = r["ticker"]
+        serie_tk = series_sp.get(tk, [])
+        serie_bench = [sp_idx_por_fecha.get(p["f"]) for p in serie_tk]
         detalle_empresas[tk] = {
             "ticker": tk,
             "nombre": r["nombre"],
@@ -551,13 +617,18 @@ def generar_dashboard():
             "alpha_dia": round(r["alpha"], 2),
             "ret_acum": round(r["ret_comp"], 2),
             "volatil": r["volatil_veces"],
-            "serie": series_sp.get(tk, []),
+            "serie": serie_tk,
+            "bench_nombre": "S&P 500",
+            "bench_serie": serie_bench,
             "fund": fundamentales_map.get(tk, {}),
+            "ccl_info": None,
             "noticia": r["noticia"],
         }
 
     for r in resultados_arg:
         tk = r["ticker"]
+        serie_tk = series_arg.get(tk, [])
+        serie_bench = [argt_por_fecha.get(p["f"]) for p in serie_tk]
         detalle_empresas[tk] = {
             "ticker": tk,
             "nombre": r["nombre"],
@@ -569,8 +640,11 @@ def generar_dashboard():
             "alpha_dia": None,
             "ret_acum": round(r["ret_periodo"], 2),
             "volatil": 0,
-            "serie": series_arg.get(tk, []),
+            "serie": serie_tk,
+            "bench_nombre": "ETF ARGT",
+            "bench_serie": serie_bench,
             "fund": fundamentales_map.get(tk, {}),
+            "ccl_info": ccl_por_ticker.get(tk),
             "noticia": r["noticia"],
         }
 
@@ -591,6 +665,7 @@ def generar_dashboard():
         cierre_argt,
         var_argt,
         fecha_arg,
+        ccl_promedio,
         sectores_sp_hoy,
         sectores_sp_hist,
         sectores_arg_hoy,
@@ -612,6 +687,7 @@ def renderizar_html(
     cierre_argt: float,
     var_argt: float,
     fecha_arg: str,
+    ccl_promedio: float,
     sectores_sp_hoy: list[dict],
     sectores_sp_hist: list[dict],
     sectores_arg_hoy: list[dict],
@@ -623,6 +699,18 @@ def renderizar_html(
 
     argt_clase = "up" if var_argt >= 0 else "down"
     argt_signo = "+" if var_argt >= 0 else ""
+
+    ccl_pill_html = ""
+    if ccl_promedio > 0:
+        ccl_pill_html = f"""
+        <div class="sp500-pill">
+          <div>
+            <div class="sp-label">Dólar CCL Implícito</div>
+            <div class="sp-pts">Promedio ADRs</div>
+          </div>
+          <div class="sp-val" style="color:var(--blue);">$ {ccl_promedio:,.2f}</div>
+        </div>
+        """
 
     # --- TARJETAS S&P 500 ---
     if movers_6:
@@ -703,7 +791,8 @@ def renderizar_html(
             noticia_celda = f'<a href="{url}" target="_blank" onclick="event.stopPropagation()">{tit}</a>'
 
         filas_html += f"""
-        <tr class="{destacada} clickable-row" onclick="abrirFicha('{tk_esc}')" data-change="{item['var_pct']:.4f}" data-vol="{item['volatil_veces']}">
+        <tr class="{destacada} clickable-row" onclick="abrirFicha('{tk_esc}')" data-ticker="{tk_esc}" data-change="{item['var_pct']:.4f}" data-vol="{item['volatil_veces']}">
+            <td style="width:32px; text-align:center;" onclick="toggleWatchlist(event, '{tk_esc}')"><span class="star-btn" data-star="{tk_esc}" title="Agregar/Quitar de Watchlist">☆</span></td>
             <td data-sort="{tk_esc}"><strong>{tk_esc}</strong>{vol_tag}</td>
             <td data-sort="{html.escape(item['nombre'])}">{html.escape(item['nombre'])}</td>
             <td class="sector-col" data-sort="{html.escape(item['sector'])}">{html.escape(item['sector'])}</td>
@@ -761,7 +850,8 @@ def renderizar_html(
             noticia_celda = f'<a href="{url}" target="_blank" onclick="event.stopPropagation()">{tit}</a>'
 
         filas_arg_html += f"""
-        <tr class="{destacada} clickable-row" onclick="abrirFicha('{tk_esc}')" data-change="{item['var_pct']:.4f}" data-mkt="{mkt_tipo}">
+        <tr class="{destacada} clickable-row" onclick="abrirFicha('{tk_esc}')" data-ticker="{tk_esc}" data-change="{item['var_pct']:.4f}" data-mkt="{mkt_tipo}">
+            <td style="width:32px; text-align:center;" onclick="toggleWatchlist(event, '{tk_esc}')"><span class="star-btn" data-star="{tk_esc}" title="Agregar/Quitar de Watchlist">☆</span></td>
             <td data-sort="{tk_esc}"><strong>{tk_esc}</strong></td>
             <td data-sort="{html.escape(item['nombre'])}">{html.escape(item['nombre'])}</td>
             <td data-sort="{html.escape(item['mercado'])}"><span class="mkt-badge">{html.escape(item['mercado'])}</span></td>
@@ -822,7 +912,6 @@ def renderizar_html(
     sectores_sp_hist_html = render_sectores_grid(sectores_sp_hist, "sp500")
     sectores_arg_hoy_html = render_sectores_grid(sectores_arg_hoy, "argentina")
 
-    # Serializar detalle de empresas evitando cierre prematuro de etiqueta script
     detalle_json = json.dumps(detalle_empresas, ensure_ascii=False).replace("</", "<\\/")
 
     pagina = f"""<!DOCTYPE html>
@@ -860,16 +949,20 @@ def renderizar_html(
   header {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; }}
   h1 {{ font-size: 1.45rem; margin: 0 0 4px 0; }}
   .subtitle {{ color: var(--muted); font-size: 0.88rem; }}
+  .pills-group {{ display: flex; gap: 10px; flex-wrap: wrap; }}
   .sp500-pill {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }}
   .sp500-pill.up {{ border-color: rgba(63,185,80,0.45); background: var(--green-bg); }}
   .sp500-pill.down {{ border-color: rgba(248,81,73,0.45); background: var(--red-bg); }}
-  .sp-label {{ font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }}
-  .sp-val {{ font-size: 1.25rem; font-weight: 700; }}
-  .sp-pts {{ font-size: 0.9rem; color: var(--muted); }}
+  .sp-label {{ font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }}
+  .sp-val {{ font-size: 1.2rem; font-weight: 700; }}
+  .sp-pts {{ font-size: 0.88rem; color: var(--muted); }}
   .badge {{ background: #21262d; border: 1px solid var(--border); padding: 1px 8px; border-radius: 10px; font-size: 0.78rem; color: var(--text); }}
   .mkt-badge {{ background: #21262d; color: var(--blue); border: 1px solid var(--border); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 8px; margin-left: 4px; white-space: nowrap; }}
   .vol-badge {{ background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(210,153,34,0.4); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }}
   .vol-mini {{ color: var(--amber); font-size: 0.78rem; font-weight: 600; }}
+  .star-btn {{ font-size: 1.1rem; color: var(--muted); cursor: pointer; user-select: none; transition: color 0.12s, transform 0.12s; display: inline-block; }}
+  .star-btn:hover {{ transform: scale(1.2); color: #e3b341; }}
+  .star-btn.fav {{ color: #e3b341; }}
   .alerts-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }}
   .sectors-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }}
   .alert-card, .sector-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; border-left: 4px solid var(--border); transition: transform 0.12s, border-color 0.12s; }}
@@ -915,16 +1008,20 @@ def renderizar_html(
   /* MODAL FICHA EMPRESA */
   .modal-backdrop {{ display: none; position: fixed; inset: 0; background: rgba(1, 4, 9, 0.78); z-index: 999; align-items: center; justify-content: center; padding: 16px; }}
   .modal-backdrop.open {{ display: flex; }}
-  .modal-box {{ background: var(--card); border: 1px solid var(--border); border-radius: 14px; max-width: 680px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 18px 48px rgba(0,0,0,0.65); }}
+  .modal-box {{ background: var(--card); border: 1px solid var(--border); border-radius: 14px; max-width: 700px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 18px 48px rgba(0,0,0,0.65); }}
   .modal-head {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; gap: 12px; }}
   .modal-close {{ background: #21262d; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 700; }}
   .modal-close:hover {{ background: #30363d; }}
-  .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 18px; }}
+  .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 16px; }}
   .kpi-item {{ background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }}
   .kpi-lbl {{ font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }}
   .kpi-val {{ font-size: 1.05rem; font-weight: 700; }}
-  .chart-box {{ background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; }}
-  .chart-head {{ display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }}
+  .chart-box {{ background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }}
+  .chart-head {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }}
+  .w52-box {{ background: #0d1117; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }}
+  .w52-bar {{ position: relative; width: 100%; height: 8px; background: #21262d; border-radius: 6px; margin: 10px 0 6px 0; }}
+  .w52-fill {{ height: 100%; background: linear-gradient(90deg, var(--red), var(--amber), var(--green)); border-radius: 6px; }}
+  .w52-pin {{ position: absolute; top: -4px; width: 4px; height: 16px; background: #ffffff; border-radius: 2px; box-shadow: 0 0 6px rgba(255,255,255,0.8); }}
   .ext-links {{ display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }}
   .ext-btn {{ background: #21262d; color: var(--blue); border: 1px solid var(--border); padding: 7px 12px; border-radius: 7px; text-decoration: none; font-size: 0.83rem; font-weight: 600; }}
   .ext-btn:hover {{ background: #30363d; }}
@@ -944,14 +1041,16 @@ def renderizar_html(
     <header>
       <div>
         <h1>Radar S&amp;P 500 · Movimientos &amp; Alpha</h1>
-        <div class="subtitle">Rueda: <strong>{fecha_rueda}</strong> · Actualizado: {ahora_ar} · <em>Tocá cualquier empresa para ver su ficha</em></div>
+        <div class="subtitle">Rueda: <strong>{fecha_rueda}</strong> · Actualizado: {ahora_ar} · <em>Tocá ☆ para Watchlist o clic en una empresa para su ficha</em></div>
       </div>
-      <div class="sp500-pill {sp_clase}">
-        <div>
-          <div class="sp-label">Benchmark S&amp;P 500</div>
-          <div class="sp-pts">{cierre_sp500:,.2f} pts</div>
+      <div class="pills-group">
+        <div class="sp500-pill {sp_clase}">
+          <div>
+            <div class="sp-label">Benchmark S&amp;P 500</div>
+            <div class="sp-pts">{cierre_sp500:,.2f} pts</div>
+          </div>
+          <div class="sp-val {sp_clase}">{sp_signo}{var_sp500:.2f}%</div>
         </div>
-        <div class="sp-val {sp_clase}">{sp_signo}{var_sp500:.2f}%</div>
       </div>
     </header>
 
@@ -1006,6 +1105,7 @@ def renderizar_html(
         <input type="text" id="searchSP" placeholder="Filtrar por ticker, empresa o sector..." onkeyup="filtrarSP()">
         <select id="filterModeSP" onchange="filtrarSP()">
           <option value="all">Todas ({len(todos)})</option>
+          <option value="fav">⭐ Mi Watchlist</option>
           <option value="up">Solo subas (&gt; 0%)</option>
           <option value="down">Solo bajas (&lt; 0%)</option>
           <option value="ext">Solo ±6% o más ({len(movers_6)})</option>
@@ -1016,13 +1116,14 @@ def renderizar_html(
         <table id="stocksTableSP">
           <thead>
             <tr>
-              <th class="sortable" onclick="ordenarTabla('stocksTableSP', 0, 'str')">Ticker ⇅</th>
-              <th class="sortable" onclick="ordenarTabla('stocksTableSP', 1, 'str')">Empresa ⇅</th>
-              <th class="sector-col sortable" onclick="ordenarTabla('stocksTableSP', 2, 'str')">Sector ⇅</th>
-              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 3, 'num')">Cierre ⇅</th>
-              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 4, 'num')">Hoy ⇅</th>
-              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 5, 'num')">Acum. ({ruedas_registradas}d) ⇅</th>
-              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 6, 'num')">Alpha Hoy ⇅</th>
+              <th style="width:32px; text-align:center;">★</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableSP', 1, 'str')">Ticker ⇅</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableSP', 2, 'str')">Empresa ⇅</th>
+              <th class="sector-col sortable" onclick="ordenarTabla('stocksTableSP', 3, 'str')">Sector ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 4, 'num')">Cierre ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 5, 'num')">Hoy ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 6, 'num')">Acum. ({ruedas_registradas}d) ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableSP', 7, 'num')">Alpha Hoy ⇅</th>
               <th>Noticia / Explicación</th>
             </tr>
           </thead>
@@ -1037,14 +1138,17 @@ def renderizar_html(
     <header>
       <div>
         <h1>Radar Argentina · ADRs &amp; Panel Merval</h1>
-        <div class="subtitle">Rueda: <strong>{fecha_arg}</strong> · Actualizado: {ahora_ar} · <em>Tocá cualquier empresa para ver su ficha</em></div>
+        <div class="subtitle">Rueda: <strong>{fecha_arg}</strong> · Actualizado: {ahora_ar} · <em>Tocá ☆ para Watchlist o clic en una empresa para su ficha</em></div>
       </div>
-      <div class="sp500-pill {argt_clase}">
-        <div>
-          <div class="sp-label">ETF MSCI Argentina (ARGT)</div>
-          <div class="sp-pts">US$ {cierre_argt:,.2f}</div>
+      <div class="pills-group">
+        {ccl_pill_html}
+        <div class="sp500-pill {argt_clase}">
+          <div>
+            <div class="sp-label">ETF MSCI Argentina (ARGT)</div>
+            <div class="sp-pts">US$ {cierre_argt:,.2f}</div>
+          </div>
+          <div class="sp-val {argt_clase}">{argt_signo}{var_argt:.2f}%</div>
         </div>
-        <div class="sp-val {argt_clase}">{argt_signo}{var_argt:.2f}%</div>
       </div>
     </header>
 
@@ -1075,6 +1179,7 @@ def renderizar_html(
         </select>
         <select id="filterDirARG" onchange="filtrarARG()">
           <option value="all">Subas y bajas</option>
+          <option value="fav">⭐ Mi Watchlist</option>
           <option value="up">Solo subas (&gt; 0%)</option>
           <option value="down">Solo bajas (&lt; 0%)</option>
           <option value="ext">Solo ±5% o más ({len(movers_arg)})</option>
@@ -1084,12 +1189,13 @@ def renderizar_html(
         <table id="stocksTableARG">
           <thead>
             <tr>
-              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 0, 'str')">Ticker ⇅</th>
-              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 1, 'str')">Empresa ⇅</th>
-              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 2, 'str')">Mercado ⇅</th>
-              <th class="sector-col sortable" onclick="ordenarTabla('stocksTableARG', 3, 'str')">Sector ⇅</th>
-              <th class="num sortable" onclick="ordenarTabla('stocksTableARG', 4, 'num')">Cierre ⇅</th>
-              <th class="num sortable" onclick="ordenarTabla('stocksTableARG', 5, 'num')">Variación ⇅</th>
+              <th style="width:32px; text-align:center;">★</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 1, 'str')">Ticker ⇅</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 2, 'str')">Empresa ⇅</th>
+              <th class="sortable" onclick="ordenarTabla('stocksTableARG', 3, 'str')">Mercado ⇅</th>
+              <th class="sector-col sortable" onclick="ordenarTabla('stocksTableARG', 4, 'str')">Sector ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableARG', 5, 'num')">Cierre ⇅</th>
+              <th class="num sortable" onclick="ordenarTabla('stocksTableARG', 6, 'num')">Variación ⇅</th>
               <th>Noticia / Explicación</th>
             </tr>
           </thead>
@@ -1107,10 +1213,55 @@ def renderizar_html(
 
 <script>
 const EMPRESAS_DATA = {detalle_json};
+const WATCHLIST_KEY = 'radar_mercados_watchlist_v1';
+
+function getWatchlist() {{
+  try {{
+    return new Set(JSON.parse(localStorage.getItem(WATCHLIST_KEY) || '[]'));
+  }} catch (e) {{
+    return new Set();
+  }}
+}}
+
+function saveWatchlist(setObj) {{
+  localStorage.setItem(WATCHLIST_KEY, JSON.stringify(Array.from(setObj)));
+}}
+
+function aplicarEstrellasWatchlist() {{
+  const wl = getWatchlist();
+  document.querySelectorAll('[data-star]').forEach(el => {{
+    const tk = el.getAttribute('data-star');
+    if (wl.has(tk)) {{
+      el.textContent = '★';
+      el.classList.add('fav');
+    }} else {{
+      el.textContent = '☆';
+      el.classList.remove('fav');
+    }}
+  }});
+}}
+
+function toggleWatchlist(e, ticker) {{
+  if (e) e.stopPropagation();
+  const wl = getWatchlist();
+  if (wl.has(ticker)) wl.delete(ticker);
+  else wl.add(ticker);
+  saveWatchlist(wl);
+  aplicarEstrellasWatchlist();
+  const modalStar = document.getElementById('modalStarBtn');
+  if (modalStar && modalStar.getAttribute('data-tk') === ticker) {{
+    modalStar.textContent = wl.has(ticker) ? '★ En Watchlist' : '☆ Seguir';
+  }}
+}}
 
 function fmtNum(v, dec = 2) {{
   if (v === null || v === undefined || isNaN(v)) return '—';
   return Number(v).toLocaleString('es-AR', {{ minimumFractionDigits: dec, maximumFractionDigits: dec }});
+}}
+
+function fmtMult(v, dec = 1) {{
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return fmtNum(v, dec) + 'x';
 }}
 
 function fmtCap(v) {{
@@ -1132,7 +1283,7 @@ function fmtFechaCorta(fStr) {{
   return p.length === 3 ? `${{p[2]}}/${{p[1]}}` : fStr;
 }}
 
-function renderSvgChart(serie, moneda) {{
+function renderSvgChart(serie, moneda, benchNombre, benchSerie) {{
   if (!serie || serie.length < 2) {{
     return '<div class="muted" style="font-size:0.82rem;">Se necesitan al menos 2 ruedas registradas para trazar el gráfico.</div>';
   }}
@@ -1142,7 +1293,7 @@ function renderSvgChart(serie, moneda) {{
   const mid = (min + max) / 2;
   const rango = (max - min) || 1;
 
-  const w = 600, h = 155;
+  const w = 600, h = 160;
   const padL = 74, padR = 16, padT = 14, padB = 26;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
@@ -1157,6 +1308,23 @@ function renderSvgChart(serie, moneda) {{
   }});
 
   const polyCoords = puntos.map(pt => `${{pt.x.toFixed(1)}},${{pt.y.toFixed(1)}}`).join(' ');
+
+  // Curva comparativa del Benchmark escalada al precio inicial de la acción
+  let benchPolyHtml = '';
+  let benchLegendHtml = '';
+  if (benchSerie && benchSerie.length === serie.length && benchSerie[0] && benchSerie.every(v => v !== null && v !== undefined)) {{
+    const b0 = benchSerie[0];
+    const p0 = vals[0];
+    const benchEscalados = benchSerie.map(bv => p0 * (bv / b0));
+    const benchCoords = benchEscalados.map((valEsc, idx) => {{
+      const x = padL + (idx / (serie.length - 1)) * plotW;
+      const yClamped = Math.max(padT, Math.min(padT + plotH, padT + plotH - ((valEsc - min) / rango) * plotH));
+      return `${{x.toFixed(1)}},${{yClamped.toFixed(1)}}`;
+    }}).join(' ');
+    const retBench = ((benchSerie[benchSerie.length - 1] - b0) / b0) * 100;
+    benchPolyHtml = `<polyline fill="none" stroke="#8b949e" stroke-dasharray="4,4" stroke-width="1.6" points="${{benchCoords}}" />`;
+    benchLegendHtml = `<span style="color:#8b949e;">--- ${{benchNombre}} (${{retBench >= 0 ? '+' : ''}}${{retBench.toFixed(2)}}%)</span>`;
+  }}
 
   const nivelesY = [
     {{ val: max, y: padT }},
@@ -1183,15 +1351,39 @@ function renderSvgChart(serie, moneda) {{
 
   return `
     <div class="chart-head">
-      <span>Evolución de precio (${{moneda}})</span>
+      <span>Evolución (${{moneda}}) · <strong style="color:${{color}};">— Acción</strong> ${{benchLegendHtml}}</span>
       <span>Rango: ${{moneda}} ${{fmtNum(min)}} – ${{moneda}} ${{fmtNum(max)}}</span>
     </div>
-    <svg viewBox="0 0 ${{w}} ${{h}}" style="width:100%; height:155px; display:block;">
+    <svg viewBox="0 0 ${{w}} ${{h}}" style="width:100%; height:160px; display:block;">
       ${{gridYHtml}}
       ${{labelsXHtml}}
+      ${{benchPolyHtml}}
       <polyline fill="none" stroke="${{color}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${{polyCoords}}" />
       ${{dotsHtml}}
     </svg>
+  `;
+}}
+
+function render52WeekBar(cierre, low, high, moneda) {{
+  if (!low || !high || high <= low || !cierre) return '';
+  const posPct = Math.max(0, Math.min(100, ((cierre - low) / (high - low)) * 100));
+  const distHigh = ((cierre - high) / high) * 100;
+  const distLow = ((cierre - low) / low) * 100;
+  return `
+    <div class="w52-box">
+      <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--muted);">
+        <span>📏 Rango 52 Semanas</span>
+        <span>Posición: <strong>${{posPct.toFixed(0)}}%</strong> (${{distHigh.toFixed(1)}}% vs Máx · +${{distLow.toFixed(1)}}% vs Mín)</span>
+      </div>
+      <div class="w52-bar">
+        <div class="w52-fill" style="width:${{posPct.toFixed(1)}}%"></div>
+        <div class="w52-pin" style="left:calc(${{posPct.toFixed(1)}}% - 2px)"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--muted);">
+        <span>Mín 52s: ${{moneda}} ${{fmtNum(low)}}</span>
+        <span>Máx 52s: ${{moneda}} ${{fmtNum(high)}}</span>
+      </div>
+    </div>
   `;
 }}
 
@@ -1199,6 +1391,8 @@ function abrirFicha(ticker) {{
   const d = EMPRESAS_DATA[ticker];
   if (!d) return;
   const f = d.fund || {{}};
+  const wl = getWatchlist();
+  const esFav = wl.has(ticker);
   const claseDia = d.var_dia >= 0 ? 'up' : 'down';
   const claseAcum = d.ret_acum >= 0 ? 'up' : 'down';
 
@@ -1207,6 +1401,18 @@ function abrirFicha(ticker) {{
     const upPct = ((f.target - d.cierre) / d.cierre) * 100;
     const upCls = upPct >= 0 ? 'up' : 'down';
     upsideHtml = `US$ ${{fmtNum(f.target)}} <span class="${{upCls}}">(${{upPct >= 0 ? '+' : ''}}${{upPct.toFixed(1)}}%)</span>`;
+  }}
+
+  let cclHtml = '';
+  if (d.ccl_info && d.ccl_info.ccl) {{
+    const bPct = d.ccl_info.brecha_pct;
+    const bCls = bPct <= 0 ? 'up' : 'down';
+    cclHtml = `
+      <div style="margin-bottom:14px; padding:9px 12px; background:#0d1117; border:1px solid var(--border); border-radius:8px; font-size:0.83rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <span>💵 <strong>CCL Implícito (${{d.ticker}} / ${{d.ccl_info.par}}):</strong> $ ${{fmtNum(d.ccl_info.ccl)}}</span>
+        <span>Brecha vs CCL Promedio: <strong class="${{bCls}}">${{bPct >= 0 ? '+' : ''}}${{fmtNum(bPct)}}%</strong></span>
+      </div>
+    `;
   }}
 
   const noticiaHtml = d.noticia
@@ -1228,8 +1434,13 @@ function abrirFicha(ticker) {{
         <div style="font-size:1.05rem; font-weight:500; margin-top:4px;">${{d.nombre}}</div>
         ${{f.industria ? `<div class="muted" style="font-size:0.8rem; margin-top:2px;">Industria: ${{f.industria}}</div>` : ''}}
       </div>
-      <button class="modal-close" onclick="cerrarFicha()">✕ Cerrar</button>
+      <div style="display:flex; gap:8px;">
+        <button id="modalStarBtn" data-tk="${{d.ticker}}" class="modal-close" style="color:#e3b341;" onclick="toggleWatchlist(event, '${{d.ticker}}')">${{esFav ? '★ En Watchlist' : '☆ Seguir'}}</button>
+        <button class="modal-close" onclick="cerrarFicha()">✕ Cerrar</button>
+      </div>
     </div>
+
+    ${{cclHtml}}
 
     <div class="kpi-grid">
       <div class="kpi-item">
@@ -1250,23 +1461,25 @@ function abrirFicha(ticker) {{
       </div>
     </div>
 
+    ${{render52WeekBar(d.cierre, f.w52_low, f.w52_high, d.moneda)}}
+
     <div class="chart-box">
-      ${{renderSvgChart(d.serie, d.moneda)}}
+      ${{renderSvgChart(d.serie, d.moneda, d.bench_nombre, d.bench_serie)}}
     </div>
 
     <div style="font-weight:700; font-size:0.95rem; margin-bottom:10px;">📐 Valuación &amp; Análisis Fundamental</div>
     <div class="kpi-grid">
       <div class="kpi-item">
         <div class="kpi-lbl">P/E (Trailing)</div>
-        <div class="kpi-val">${{fmtNum(f.pe, 1)}}x</div>
+        <div class="kpi-val">${{fmtMult(f.pe, 1)}}</div>
       </div>
       <div class="kpi-item">
         <div class="kpi-lbl">Forward P/E</div>
-        <div class="kpi-val">${{fmtNum(f.fpe, 1)}}x</div>
+        <div class="kpi-val">${{fmtMult(f.fpe, 1)}}</div>
       </div>
       <div class="kpi-item">
         <div class="kpi-lbl">Price / Book</div>
-        <div class="kpi-val">${{fmtNum(f.pb, 2)}}x</div>
+        <div class="kpi-val">${{fmtMult(f.pb, 2)}}</div>
       </div>
       <div class="kpi-item">
         <div class="kpi-lbl">Target Consenso</div>
@@ -1282,7 +1495,7 @@ function abrirFicha(ticker) {{
       </div>
       <div class="kpi-item">
         <div class="kpi-lbl">Deuda / Equity</div>
-        <div class="kpi-val">${{fmtNum(f.deuda_eq, 1)}}%</div>
+        <div class="kpi-val">${{f.deuda_eq !== null && f.deuda_eq !== undefined ? fmtNum(f.deuda_eq, 1) + '%' : '—'}}</div>
       </div>
       <div class="kpi-item">
         <div class="kpi-lbl">Dividend Yield</div>
@@ -1381,13 +1594,16 @@ function ordenarTabla(tableId, colIdx, tipo) {{
 function filtrarSP() {{
   const q = document.getElementById('searchSP').value.toLowerCase();
   const mode = document.getElementById('filterModeSP').value;
+  const wl = getWatchlist();
   const rows = document.querySelectorAll('#stocksTableSP tbody tr');
   rows.forEach(row => {{
     const text = row.innerText.toLowerCase();
+    const tk = row.getAttribute('data-ticker');
     const chg = parseFloat(row.getAttribute('data-change'));
     const vol = parseInt(row.getAttribute('data-vol') || '0', 10);
     let matchMode = true;
-    if (mode === 'up') matchMode = chg > 0;
+    if (mode === 'fav') matchMode = wl.has(tk);
+    else if (mode === 'up') matchMode = chg > 0;
     else if (mode === 'down') matchMode = chg < 0;
     else if (mode === 'ext') matchMode = Math.abs(chg) >= 6.0;
     else if (mode === 'vol') matchMode = vol >= 2;
@@ -1399,19 +1615,24 @@ function filtrarARG() {{
   const q = document.getElementById('searchARG').value.toLowerCase();
   const mkt = document.getElementById('filterMktARG').value;
   const dir = document.getElementById('filterDirARG').value;
+  const wl = getWatchlist();
   const rows = document.querySelectorAll('#stocksTableARG tbody tr');
   rows.forEach(row => {{
     const text = row.innerText.toLowerCase();
+    const tk = row.getAttribute('data-ticker');
     const chg = parseFloat(row.getAttribute('data-change'));
     const rowMkt = row.getAttribute('data-mkt');
     let matchMkt = (mkt === 'all') || (rowMkt === mkt);
     let matchDir = true;
-    if (dir === 'up') matchDir = chg > 0;
+    if (dir === 'fav') matchDir = wl.has(tk);
+    else if (dir === 'up') matchDir = chg > 0;
     else if (dir === 'down') matchDir = chg < 0;
     else if (dir === 'ext') matchDir = Math.abs(chg) >= 5.0;
     row.style.display = (text.includes(q) && matchMkt && matchDir) ? '' : 'none';
   }});
 }}
+
+document.addEventListener('DOMContentLoaded', aplicarEstrellasWatchlist);
 </script>
 </body>
 </html>
