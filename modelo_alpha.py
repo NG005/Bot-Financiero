@@ -10,14 +10,21 @@ import yfinance as yf
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
 DB_PATH = "noticias_vistas.db"
-TARGET_PCT = 17.0          # Take-Profit Tramo 1 (días 1 a 30): +17% (exprime latigazo inicial)
-TARGET_PCT_EXT = 9.0       # Take-Profit Tramo 2 (días 31 a 90): +9% (asegura salida si tarda más)
+TARGET_PCT = 17.0          # Take-Profit Tramo 1 (días 1 a 30): +17%
+TARGET_PCT_EXT = 9.0       # Take-Profit Tramo 2 (días 31 a 90): +9%
 DIAS_TRAMO_1 = 30          # Corte de cambio de objetivo
 VENTANA_DIAS = 90          # Plazo máximo total: 90 días corridos (~63 ruedas)
 MAX_SENALES_ACTIVAS = 10   # Cupo máximo de señales activas simultáneas en vivo
 MAX_TIPO2_POR_CORTE = 2    # Máximo de señales Tipo 2 ultra-robustas por corte/día
 MAX_MCAP_TIPO2 = 750e9     # Evita megacaps >750B en Tipo 2
 REBOTE_MIN_TIPO1 = 0.5     # Rebote diario mínimo >= +0.5% para confirmar giro en Tipo 1
+
+# Parámetros calibrados de Tipo 2 (Selectiva / Continuación)
+TIPO2_RET_5D_MIN = 1.5     # Impulso semanal mínimo: +1.5%
+TIPO2_RET_5D_MAX = 4.5     # Tope semanal: +4.5% (evita entrar tras picos verticales)
+TIPO2_RSI_MIN = 54.0       # RSI mínimo
+TIPO2_RSI_MAX = 57.5       # RSI máximo (entra antes de agotar el tramo)
+TIPO2_SP_1M_MIN = 1.5      # Exige que el S&P 500 suba >= +1.5% en el último mes
 
 # Parámetros del filtro estructural de Máximos Históricos (ATH) del S&P 500
 TECHO_DIST_MAX_PCT = -2.0       # Bloquea siempre que S&P esté a menos de 2% del ATH
@@ -29,7 +36,7 @@ CAPITULACION_ESCAPE_PCT = -15.0 # Escape de cuarentena si cae >= 15% desde ATH y
 
 SECTORES_EXCLUIDOS_TIPO2 = {"Utilities", "Consumer Staples", "Real Estate"}
 
-# Revisión cada 3 días corridos sobre el período seleccionado
+# Revisión cada 3 días corridos sobre el período seleccionado (cambiá a "2026-07-01".."2026-10-31" para probar el segundo tramo)
 PERIODO_INICIO_AUDIT = "2025-01-01"
 PERIODO_FIN_AUDIT = "2025-05-31"
 FECHAS_COHORTES_AUDIT = [
@@ -173,7 +180,7 @@ def _evaluar_salud_indice_ath(sp_series: pd.Series, idx_pos: int) -> dict:
     2. Techo reciente (<= 15d) sin corregir al menos -3.5% -> BLOQUEADO.
     3. Cuarentena post-techo: si cayó >= 4.5% desde un ATH reciente, bloquea 45 días corridos,
        SALVO que caiga >= 15% y frene (ret_3d > 0).
-    También devuelve ret_1m_pct para habilitar o pausar Tipo 2.
+    Habilita Tipo 2 únicamente cuando S&P 1m >= +1.5%.
     """
     p_hoy = float(sp_series.iloc[idx_pos])
     fecha_hoy = pd.Timestamp(sp_series.index[idx_pos])
@@ -216,7 +223,7 @@ def _evaluar_salud_indice_ath(sp_series: pd.Series, idx_pos: int) -> dict:
         if dist_ath_pct <= CAPITULACION_ESCAPE_PCT and ret_3d_pct > 0.0:
             return {
                 "permitir": True,
-                "permitir_t2": ret_1m_pct > 0.0,
+                "permitir_t2": ret_1m_pct >= TIPO2_SP_1M_MIN,
                 "estado": "CAPITULACION_REBOTE",
                 "motivo": f"Descuento ATH {dist_ath_pct:.1f}% · Rebote 3d +{ret_3d_pct:.1f}%",
                 "dist_ath": round(dist_ath_pct, 1),
@@ -233,7 +240,7 @@ def _evaluar_salud_indice_ath(sp_series: pd.Series, idx_pos: int) -> dict:
 
     return {
         "permitir": True,
-        "permitir_t2": ret_1m_pct > 0.0,
+        "permitir_t2": ret_1m_pct >= TIPO2_SP_1M_MIN,
         "estado": "SALUDABLE",
         "motivo": f"S&P {dist_ath_pct:+.1f}% vs ATH · 1m: {ret_1m_pct:+.1f}%",
         "dist_ath": round(dist_ath_pct, 1),
@@ -307,14 +314,14 @@ def _diagnosticar_resultado(sim: dict, ret_sp: float) -> str:
 
 def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool = True) -> dict:
     """
-    1. Calibra Tipo 1 (rebote >= +0.5%) y Tipo 2 (solo S&P 1m > 0) con salida +17% (<=30d) / +9% (31-90d).
+    1. Calibra Tipo 1 (rebote >= +0.5%) y Tipo 2 (ret_5d 1.5..4.5%, RSI 54..57.5, S&P 1m >= +1.5%).
     2. Simula cortes cada 3 días sobre el período elegido separando operaciones cerradas de EN_CURSO.
     """
     tickers_sp500 = [e["ticker"] for e in empresas_sp500]
     sector_map = {e["ticker"]: e["sector"] for e in empresas_sp500}
     nombre_map = {e["ticker"]: e["nombre"] for e in empresas_sp500}
 
-    logging.info("Descargando 3 años de cierres diarios + ^GSPC para calibración (+17% / +9%)...")
+    logging.info("Descargando 3 años de cierres diarios + ^GSPC para calibración final (+17% / +9%)...")
     dl_list = list(set(tickers_sp500 + ["^GSPC"]))
     data = yf.download(dl_list, period="3y", interval="1d", progress=False, threads=True)["Close"]
     data = data.ffill().dropna(axis=1, thresh=450)
@@ -410,14 +417,15 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             "med_dias": int(dias_v.median()) if not dias_v.empty else None,
         }
 
-    # --- 2. CALIBRACIÓN HISTÓRICA TIPO 2 (SOLO CUANDO S&P 1M > 0) ---
+    # --- 2. CALIBRACIÓN HISTÓRICA TIPO 2 (REFINADA) ---
     params_t2 = {
         "ret_30d_min": 9.0,
         "ret_30d_max": 18.0,
-        "ret_5d_min": 1.5,
-        "rsi_min": 54.0,
-        "rsi_max": 59.0,
-        "sp_1m_positivo": True,
+        "ret_5d_min": TIPO2_RET_5D_MIN,
+        "ret_5d_max": TIPO2_RET_5D_MAX,
+        "rsi_min": TIPO2_RSI_MIN,
+        "rsi_max": TIPO2_RSI_MAX,
+        "sp_1m_min": TIPO2_SP_1M_MIN,
         "tp_30d": TARGET_PCT,
         "tp_90d": TARGET_PCT_EXT,
     }
@@ -438,9 +446,10 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             & (ind["sma50"][cols_t2].iloc[idx] > ind["sma200"][cols_t2].iloc[idx])
             & (ind["ret_30d"][cols_t2].iloc[idx] >= params_t2["ret_30d_min"])
             & (ind["ret_30d"][cols_t2].iloc[idx] <= params_t2["ret_30d_max"])
-            & (ind["ret_5d"][cols_t2].iloc[idx] >= params_t2["ret_5d_min"])
-            & (ind["rsi"][cols_t2].iloc[idx] >= params_t2["rsi_min"])
-            & (ind["rsi"][cols_t2].iloc[idx] <= params_t2["rsi_max"])
+            & (ind["ret_5d"][cols_t2].iloc[idx] >= TIPO2_RET_5D_MIN)
+            & (ind["ret_5d"][cols_t2].iloc[idx] <= TIPO2_RET_5D_MAX)
+            & (ind["rsi"][cols_t2].iloc[idx] >= TIPO2_RSI_MIN)
+            & (ind["rsi"][cols_t2].iloc[idx] <= TIPO2_RSI_MAX)
         )
         for tk in cond2[cond2].index.tolist()[:MAX_TIPO2_POR_CORTE]:
             p_ent = float(df_c[tk].iloc[idx])
@@ -457,7 +466,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             })
 
     mejor_t2 = None
-    if len(eventos_t2) >= 10:
+    if len(eventos_t2) >= 5:
         df_ev2 = pd.DataFrame(eventos_t2)
         q05, q95 = df_ev2["max_ret"].quantile(0.05), df_ev2["max_ret"].quantile(0.95)
         df_so2 = df_ev2[(df_ev2["max_ret"] >= q05) & (df_ev2["max_ret"] <= q95)]
@@ -540,10 +549,10 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                 and mcap_map.get(tk, 0) <= MAX_MCAP_TIPO2
                 and p_hoy > s50 > s200
                 and 9.0 <= r30 <= 18.0
-                and r5 >= 1.5
-                and 54.0 <= rsi_v <= 59.0
+                and TIPO2_RET_5D_MIN <= r5 <= TIPO2_RET_5D_MAX
+                and TIPO2_RSI_MIN <= rsi_v <= TIPO2_RSI_MAX
             ):
-                conf = min(94.0, 65.0 + r30 * 0.7 + r5 * 0.8 - abs(rsi_v - 56.0) * 1.5)
+                conf = min(94.0, 65.0 + r30 * 0.7 + r5 * 0.8 - abs(rsi_v - 55.5) * 1.5)
                 candidatas_t2.append({
                     "ticker": tk,
                     "empresa_key": _clave_empresa_unica(tk, nombre_map),
@@ -653,7 +662,6 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
                 ],
             )
             df_res["en_curso"] = estados_en_curso
-            # Calcula el acierto real sobre las operaciones ya cerradas (cumplidas + vencidas 90d)
             df_cerradas = df_res[~df_res["en_curso"]]
             base_calc = df_cerradas if not df_cerradas.empty else df_res
             t1_df = base_calc[base_calc["estrategia"].str.startswith("TIPO 1")]
@@ -704,7 +712,7 @@ def escanear_y_actualizar_senales_90d(
 ):
     """
     1. Audita señales EN_CURSO en 90d (+17% <=30d, +9% 31-90d, sin SL fijo).
-    2. Publica nuevas oportunidades aplicando el filtro de ATH, rebote >= +0.5% en Tipo 1 y S&P 1m > 0 en Tipo 2.
+    2. Publica nuevas oportunidades aplicando filtro ATH, rebote >= +0.5% en Tipo 1 y filtros refinados en Tipo 2.
     """
     if not fecha_rueda or not cierres_hoy:
         return
@@ -856,10 +864,10 @@ def escanear_y_actualizar_senales_90d(
                 and mcap <= MAX_MCAP_TIPO2
                 and p_hoy > sma50_hoy > sma200_hoy
                 and 9.0 <= r30_hoy <= 18.0
-                and r5_hoy >= 1.5
-                and 54.0 <= rsi_hoy <= 59.0
+                and TIPO2_RET_5D_MIN <= r5_hoy <= TIPO2_RET_5D_MAX
+                and TIPO2_RSI_MIN <= rsi_hoy <= TIPO2_RSI_MAX
             ):
-                confianza = min(94.0, 65.0 + r30_hoy * 0.7 + r5_hoy * 0.8 - abs(rsi_hoy - 56.0) * 1.5 + min(10.0, upside * 0.3))
+                confianza = min(94.0, 65.0 + r30_hoy * 0.7 + r5_hoy * 0.8 - abs(rsi_hoy - 55.5) * 1.5 + min(10.0, upside * 0.3))
                 candidatas_t2.append({
                     "ticker": tk,
                     "empresa_key": emp_key,
@@ -926,7 +934,7 @@ def escanear_y_actualizar_senales_90d(
                 """,
                 nuevos_reg,
             )
-            logging.info(f"Modelo +17%/+9% (90d): Agregadas {len(nuevos_reg)} oportunidades ({salud_hoy['motivo']}).")
+            logging.info(f"Modelo final +17%/+9% (90d): Agregadas {len(nuevos_reg)} oportunidades ({salud_hoy['motivo']}).")
 
     conn.commit()
     conn.close()
