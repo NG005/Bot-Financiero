@@ -104,7 +104,7 @@ def _clave_empresa_unica(ticker: str, nombre_map: dict[str, str]) -> str:
 
 
 def _calcular_indicadores_tecnicos(df_close: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Calcula RSI(14), SMA50, SMA200 y retornos de 10 y 30 ruedas."""
+    """Calcula RSI(14), SMA50, SMA200 y retornos de 1, 10 y 30 ruedas."""
     delta = df_close.diff()
     gain = delta.clip(lower=0).ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
     loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
@@ -113,6 +113,7 @@ def _calcular_indicadores_tecnicos(df_close: pd.DataFrame) -> dict[str, pd.DataF
 
     sma50 = df_close.rolling(50).mean()
     sma200 = df_close.rolling(200).mean()
+    ret_1d = (df_close / df_close.shift(1) - 1.0) * 100.0
     ret_10d = (df_close / df_close.shift(10) - 1.0) * 100.0
     ret_30d = (df_close / df_close.shift(30) - 1.0) * 100.0
 
@@ -120,6 +121,7 @@ def _calcular_indicadores_tecnicos(df_close: pd.DataFrame) -> dict[str, pd.DataF
         "rsi": rsi,
         "sma50": sma50,
         "sma200": sma200,
+        "ret_1d": ret_1d,
         "ret_10d": ret_10d,
         "ret_30d": ret_30d,
     }
@@ -190,7 +192,7 @@ def _diagnosticar_resultado(sim: dict, ret_sp: float) -> str:
 
 def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool = True) -> dict:
     """
-    1. Calibra Tipo 1 (criterio original: caída 10d <= -10% y RSI <= 32, sin exigir rebote diario)
+    1. Calibra Tipo 1 (1ra versión exacta: caída 10d <= -8%, RSI <= 35, primer día de rebote ret_1d > 0 y sobre SMA200*0.90)
        y Tipo 2 (tendencia con filtro de régimen S&P 500 y tope de Market Cap).
     2. Simula las Top 20 empresas únicas en el 1, 8, 15 y 23 de enero de 2025.
     """
@@ -243,49 +245,41 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
     indices_eval = list(range(200, total_filas - ruedas_ventana, 5))
 
-    # --- 1. CALIBRACIÓN TIPO 1 (CRITERIO ORIGINAL EXACTO) ---
-    grilla_t1 = [
-        {"caida_10d_max": -9.0, "rsi_max": 35.0},
-        {"caida_10d_max": -10.0, "rsi_max": 32.0},
-        {"caida_10d_max": -12.0, "rsi_max": 30.0},
-    ]
+    # --- 1. CALIBRACIÓN TIPO 1 (LÓGICA EXACTA DE LA 1RA VERSIÓN: CAÍDA + RSI + PRIMER REBOTE) ---
+    params_t1 = {"caida_10d_max": -8.0, "rsi_max": 35.0, "rebote_1d": True, "piso_sma200": 0.90}
+    eventos_t1 = []
+    for idx in indices_eval:
+        cond = (
+            (ind["ret_10d"].iloc[idx] <= params_t1["caida_10d_max"])
+            & (ind["rsi"].iloc[idx] <= params_t1["rsi_max"])
+            & (ind["ret_1d"].iloc[idx] > 0.0)
+            & (df_c.iloc[idx] >= ind["sma200"].iloc[idx] * params_t1["piso_sma200"])
+        )
+        for tk in cond[cond].index.tolist()[:8]:
+            p_ent = float(df_c[tk].iloc[idx])
+            futuro = df_c[tk].iloc[idx + 1 : idx + 1 + ruedas_ventana]
+            if futuro.empty or p_ent <= 0:
+                continue
+            rets_fut = (futuro / p_ent - 1.0) * 100.0
+            max_ret = float(rets_fut.max())
+            min_ret = float(rets_fut.min())
+            cumplio = max_ret >= TARGET_PCT
+            dias_obj = int((rets_fut[rets_fut >= TARGET_PCT].index[0] - df_c.index[idx]).days) if cumplio else None
+            eventos_t1.append({
+                "max_ret": round(max_ret, 2),
+                "min_ret": round(min_ret, 2),
+                "cumplio": cumplio,
+                "dias_obj": dias_obj,
+            })
 
     mejor_t1 = None
-    for params in grilla_t1:
-        eventos = []
-        for idx in indices_eval:
-            cond = (
-                (ind["ret_10d"].iloc[idx] <= params["caida_10d_max"])
-                & (ind["rsi"].iloc[idx] <= params["rsi_max"])
-                & (df_c.iloc[idx] > ind["sma200"].iloc[idx] * 0.85)
-            )
-            for tk in cond[cond].index.tolist()[:8]:
-                p_ent = float(df_c[tk].iloc[idx])
-                futuro = df_c[tk].iloc[idx + 1 : idx + 1 + ruedas_ventana]
-                if futuro.empty or p_ent <= 0:
-                    continue
-                rets_fut = (futuro / p_ent - 1.0) * 100.0
-                max_ret = float(rets_fut.max())
-                min_ret = float(rets_fut.min())
-                cumplio = max_ret >= TARGET_PCT
-                dias_obj = int((rets_fut[rets_fut >= TARGET_PCT].index[0] - df_c.index[idx]).days) if cumplio else None
-                eventos.append({
-                    "max_ret": round(max_ret, 2),
-                    "min_ret": round(min_ret, 2),
-                    "cumplio": cumplio,
-                    "dias_obj": dias_obj,
-                })
-
-        if len(eventos) < 10:
-            continue
-
-        df_ev = pd.DataFrame(eventos)
+    if len(eventos_t1) >= 10:
+        df_ev = pd.DataFrame(eventos_t1)
         q05, q95 = df_ev["max_ret"].quantile(0.05), df_ev["max_ret"].quantile(0.95)
         df_so = df_ev[(df_ev["max_ret"] >= q05) & (df_ev["max_ret"] <= q95)]
         dias_v = df_so["dias_obj"].dropna()
-
-        resumen = {
-            "params": params,
+        mejor_t1 = {
+            "params": params_t1,
             "total": len(df_so),
             "aciertos": int(df_so["cumplio"].sum()),
             "win_rate": round(float(df_so["cumplio"].mean() * 100.0), 1),
@@ -293,8 +287,6 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             "med_dd": round(float(df_so["min_ret"].median()), 2),
             "med_dias": int(dias_v.median()) if not dias_v.empty else None,
         }
-        if not mejor_t1 or resumen["win_rate"] > mejor_t1["win_rate"]:
-            mejor_t1 = resumen
 
     # --- 2. CALIBRACIÓN TIPO 2 (TENDENCIA CON RÉGIMEN S&P 500 + LÍMITE DE MCAP) ---
     params_t2 = {"ret_30d_min": 7.5, "ret_30d_max": 19.0, "rsi_min": 53.0, "rsi_max": 61.5, "max_mcap_B": 750}
@@ -350,7 +342,6 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
     # --- 3. SIMULACIÓN TOP 20 EMPRESAS ÚNICAS EN 1, 8, 15 Y 23 DE ENERO ---
     registros_cohortes = []
     fechas_dt_index = pd.to_datetime(df_c.index)
-    p_t1 = mejor_t1["params"] if mejor_t1 else {"caida_10d_max": -10.0, "rsi_max": 32.0}
 
     for fecha_objetivo_str in FECHAS_COHORTES_ENERO:
         target_ts = pd.Timestamp(fecha_objetivo_str)
@@ -376,25 +367,26 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
         candidatas_corte = []
         for tk in df_c.columns:
             p_hoy = float(df_c[tk].iloc[idx])
+            r1 = float(ind["ret_1d"][tk].iloc[idx])
             r10 = float(ind["ret_10d"][tk].iloc[idx])
             r30 = float(ind["ret_30d"][tk].iloc[idx])
             rsi_v = float(ind["rsi"][tk].iloc[idx])
             s50 = float(ind["sma50"][tk].iloc[idx])
             s200 = float(ind["sma200"][tk].iloc[idx])
 
-            if any(np.isnan(x) for x in [p_hoy, r10, r30, rsi_v, s50, s200]):
+            if any(np.isnan(x) for x in [p_hoy, r1, r10, r30, rsi_v, s50, s200]):
                 continue
 
-            # TIPO 1 (Criterio original: caída 10d <= -10%, RSI <= 32, sobre 85% de SMA200)
-            if r10 <= p_t1["caida_10d_max"] and rsi_v <= p_t1["rsi_max"] and p_hoy >= s200 * 0.85:
-                conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v))
+            # TIPO 1 (1ra versión exacta: Caída 10d <= -8%, RSI <= 35, Rebote diario > 0%, Sobre SMA200*0.90)
+            if r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.90:
+                conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v) + r1 * 1.5)
                 candidatas_corte.append({
                     "ticker": tk,
                     "empresa_key": _clave_empresa_unica(tk, nombre_map),
                     "sector": sector_map.get(tk, "Otros"),
                     "estrategia": "TIPO 1 · Sobrerreacción",
                     "prioridad": 1,
-                    "motivo": f"Caída 10d: {r10:.1f}% · RSI: {rsi_v:.0f} · Sobre SMA200*0.85",
+                    "motivo": f"Caída 10d: {r10:.1f}% · Rebote: +{r1:.1f}% · RSI: {rsi_v:.0f}",
                     "confianza": round(conf, 1),
                     "precio": p_hoy,
                 })
@@ -498,7 +490,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             )
         conn.commit()
         conn.close()
-        logging.info(f"Simulación Enero (v3): {len(registros_cohortes)} señales únicas auditadas.")
+        logging.info(f"Simulación Enero (v4): {len(registros_cohortes)} señales únicas auditadas.")
 
     return {"tipo_1": mejor_t1, "tipo_2": mejor_t2}
 
@@ -510,7 +502,7 @@ def escanear_y_actualizar_senales_90d(
 ):
     """
     1. Audita las señales EN_CURSO en SQLite verificando si ya tocaron +10% antes de los 90 días.
-    2. Detecta nuevas oportunidades únicas usando Tipo 1 original y Tipo 2 filtrado por régimen y mcap.
+    2. Detecta nuevas oportunidades únicas usando Tipo 1 (1ra versión exacta) y Tipo 2 filtrado por régimen y mcap.
     """
     if not fecha_rueda or not cierres_hoy:
         return
@@ -612,13 +604,14 @@ def escanear_y_actualizar_senales_90d(
                 continue
 
             p_hoy = float(data_rec[tk].iloc[-1])
+            r1_hoy = float(ind["ret_1d"][tk].iloc[-1])
             rsi_hoy = float(ind["rsi"][tk].iloc[-1])
             r10_hoy = float(ind["ret_10d"][tk].iloc[-1])
             r30_hoy = float(ind["ret_30d"][tk].iloc[-1])
             sma50_hoy = float(ind["sma50"][tk].iloc[-1])
             sma200_hoy = float(ind["sma200"][tk].iloc[-1])
 
-            if any(np.isnan(x) for x in [p_hoy, rsi_hoy, r10_hoy, sma50_hoy, sma200_hoy]):
+            if any(np.isnan(x) for x in [p_hoy, r1_hoy, rsi_hoy, r10_hoy, sma50_hoy, sma200_hoy]):
                 continue
 
             f = fund_map.get(tk, {})
@@ -631,16 +624,16 @@ def escanear_y_actualizar_senales_90d(
             if (roe is not None and roe < 0.05) or (margen is not None and margen < 0.0):
                 continue
 
-            # TIPO 1 (Criterio original: caída 10d <= -10%, RSI <= 32, sobre 85% de SMA200)
-            if r10_hoy <= -10.0 and rsi_hoy <= 32.0 and p_hoy >= sma200_hoy * 0.85:
-                confianza = min(98.0, 62.0 + abs(r10_hoy) + max(0.0, 35.0 - rsi_hoy) + min(15.0, upside * 0.4))
+            # TIPO 1 (1ra versión exacta: Caída 10d <= -8%, RSI <= 35, Rebote diario > 0%, Sobre SMA200*0.90)
+            if r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.90:
+                confianza = min(98.0, 62.0 + abs(r10_hoy) + max(0.0, 35.0 - rsi_hoy) + r1_hoy * 1.5 + min(15.0, upside * 0.4))
                 candidatas.append({
                     "ticker": tk,
                     "empresa_key": emp_key,
                     "sector": sector_map.get(tk, "Otros"),
                     "estrategia": "TIPO 1 · Sobrerreacción",
                     "prioridad": 1,
-                    "motivo": f"Caída 10d: {r10_hoy:.1f}% · RSI: {rsi_hoy:.0f} · Upside target: +{upside:.0f}%",
+                    "motivo": f"Caída 10d: {r10_hoy:.1f}% · Rebote: +{r1_hoy:.1f}% · RSI: {rsi_hoy:.0f}",
                     "confianza": round(confianza, 1),
                     "precio": p_hoy,
                 })
