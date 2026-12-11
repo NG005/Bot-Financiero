@@ -22,8 +22,8 @@ SECTORES_EXCLUIDOS_TIPO2 = {"Utilities", "Consumer Staples", "Real Estate"}
 
 # Fechas de auditoría (podés alternar entre Enero y Abril para validar ambos regímenes)
 FECHAS_COHORTES_AUDIT = [
-    "2025-01-01", "2025-01-08", "2025-01-15", "2025-01-23",
-    "2025-04-01", "2025-04-08", "2025-04-15", "2025-04-23", "2025-04-30",
+    d.strftime("%Y-%m-%d")
+    for d in pd.date_range(start="2025-01-01", end="2025-04-30", freq="7D")
 ]
 
 CLASES_EMPRESA_MAP = {
