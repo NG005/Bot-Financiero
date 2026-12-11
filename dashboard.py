@@ -13,6 +13,8 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+import modelo_alpha
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
 DB_PATH = "noticias_vistas.db"
@@ -22,7 +24,6 @@ THRESHOLD_ARG = 5.0    # Umbral +-5% para ADRs y Merval
 DIAS_HISTORICO = 30
 MAX_FUNDAMENTALES_POR_CORRIDA = 140
 
-# Factores de conversión (acciones locales por cada 1 ADR) para calcular CCL implícito
 PARES_CCL = [
     {"adr": "GGAL", "local": "GGAL.BA", "factor": 10},
     {"adr": "YPF", "local": "YPFD.BA", "factor": 1},
@@ -119,7 +120,6 @@ def obtener_fundamentales_con_cache(tickers: list[str]) -> dict[str, dict]:
     for tk, raw in cur.fetchall():
         try:
             parsed = json.loads(raw)
-            # Re-descargar solo si falta el campo nuevo w52_high o si está vacío
             if any(v is not None and v != "" for v in parsed.values()) and "w52_high" in parsed:
                 cache[tk] = parsed
         except Exception:
@@ -344,7 +344,6 @@ def guardar_historico_y_calcular_rankings(
 
     conn.close()
 
-    # Reconstruir índice base 100 del S&P 500 por fecha para comparar en el gráfico SVG
     sp_idx_por_fecha: dict[str, float] = {}
     nivel_sp = 100.0
     for f_ord in sorted(sp_var_por_fecha.keys()):
@@ -374,6 +373,74 @@ def guardar_historico_y_calcular_rankings(
     overperformers = sorted(ranking, key=lambda x: x["alpha_comp"], reverse=True)[:10]
     underperformers = sorted(ranking, key=lambda x: x["alpha_comp"])[:10]
     return volatilidad_map, overperformers, underperformers, retorno_compuesto_map, series_por_ticker, sp_idx_por_fecha
+
+
+def obtener_datos_modelo_para_html() -> tuple[list[dict], list[dict]]:
+    """Lee la última calibración histórica y las señales 90d registradas en SQLite."""
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+
+    # Último registro de calibración por estrategia
+    cur.execute("""
+        SELECT estrategia, ejecutado_en, parametros_json, total_senales, aciertos_10pct,
+               win_rate_pct, mediana_max_ret_pct, mediana_drawdown_pct, mediana_dias_objetivo
+        FROM calibracion_backtest
+        WHERE id IN (
+            SELECT MAX(id) FROM calibracion_backtest GROUP BY estrategia
+        )
+        ORDER BY estrategia ASC
+    """)
+    calibracion = []
+    for row in cur.fetchall():
+        calibracion.append({
+            "estrategia": row[0],
+            "ejecutado_en": row[1],
+            "params": json.loads(row[2] or "{}"),
+            "total": row[3],
+            "aciertos": row[4],
+            "win_rate": row[5],
+            "med_ret": row[6],
+            "med_dd": row[7],
+            "med_dias": row[8],
+        })
+
+    # Señales 90d ordenadas por estado (EN_CURSO primero) y confianza
+    cur.execute("""
+        SELECT fecha_senal, fecha_vencimiento, ticker, estrategia, motivo, score_confianza,
+               precio_entrada, precio_objetivo, cierre_actual, max_cierre_alcanzado,
+               max_retorno_pct, peor_caida_pct, dias_transcurridos, estado
+        FROM senales_90d
+        ORDER BY
+            CASE estado
+                WHEN 'EN_CURSO' THEN 1
+                WHEN 'OBJETIVO_CUMPLIDO' THEN 2
+                ELSE 3
+            END ASC,
+            fecha_senal DESC,
+            score_confianza DESC
+        LIMIT 80
+    """)
+    senales = []
+    for r in cur.fetchall():
+        senales.append({
+            "fecha_senal": r[0],
+            "fecha_vencimiento": r[1],
+            "ticker": r[2],
+            "estrategia": r[3],
+            "motivo": r[4] or "",
+            "confianza": r[5],
+            "p_entrada": r[6],
+            "p_objetivo": r[7],
+            "cierre_actual": r[8],
+            "max_cierre": r[9],
+            "max_ret": r[10] if r[10] is not None else 0.0,
+            "peor_dd": r[11] if r[11] is not None else 0.0,
+            "dias": r[12] or 0,
+            "estado": r[13],
+        })
+
+    conn.close()
+    return calibracion, senales
 
 
 def agrupar_por_sector(items: list[dict], campo_valor: str = "var_pct") -> list[dict]:
@@ -484,7 +551,6 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
         except Exception:
             continue
 
-    # Calcular Dólar CCL implícito promedio y por par ADR/Local
     ccl_valores = []
     ccl_por_ticker: dict[str, dict] = {}
     for par in PARES_CCL:
@@ -513,6 +579,8 @@ def procesar_argentina(noticias_db: list[dict]) -> tuple[list[dict], list[dict],
 
 def generar_dashboard():
     inicializar_db_historico()
+    modelo_alpha.inicializar_tablas_modelo()
+
     logging.info("Descargando listado del S&P 500...")
     empresas = obtener_tickers_sp500()
     tickers = [e["ticker"] for e in empresas]
@@ -539,6 +607,7 @@ def generar_dashboard():
 
     noticias = obtener_noticias_recientes()
     resultados = []
+    cierres_hoy_map: dict[str, float] = {}
 
     for t in tickers:
         try:
@@ -549,6 +618,7 @@ def generar_dashboard():
             cierre_previo = float(df_t["Close"].iloc[-2])
             if cierre_previo == 0:
                 continue
+            cierres_hoy_map[t] = cierre_actual
             var_pct = ((cierre_actual - cierre_previo) / cierre_previo) * 100.0
             if not fecha_rueda:
                 fecha_rueda = df_t.index[-1].strftime("%Y-%m-%d")
@@ -596,6 +666,19 @@ def generar_dashboard():
 
     todos_los_tickers = tickers + [a["ticker"] for a in ACCIONES_ARGENTINA]
     fundamentales_map = obtener_fundamentales_con_cache(todos_los_tickers)
+
+    # --- EJECUTAR MODELO +10% (90D) Y CALIBRACIÓN SI CORRESPONDE ---
+    try:
+        calibracion_actual, _ = obtener_datos_modelo_para_html()
+        # Calibrar automáticamente la primera vez o los lunes para recalibrar parámetros
+        es_lunes = datetime.datetime.now(datetime.timezone.utc).weekday() == 0
+        if not calibracion_actual or es_lunes:
+            modelo_alpha.calibrar_y_backtestear(tickers, guardar_en_db=True)
+        modelo_alpha.escanear_y_actualizar_senales_90d(tickers, fecha_rueda, cierres_hoy_map)
+    except Exception as e:
+        logging.error(f"Error ejecutando modelo_alpha: {e}")
+
+    calibracion_modelo, senales_90d = obtener_datos_modelo_para_html()
 
     sectores_sp_hoy = agrupar_por_sector(resultados, campo_valor="var_pct")
     sectores_sp_hist = agrupar_por_sector(resultados, campo_valor="ret_comp")
@@ -670,6 +753,8 @@ def generar_dashboard():
         sectores_sp_hist,
         sectores_arg_hoy,
         detalle_empresas,
+        calibracion_modelo,
+        senales_90d,
     )
 
 
@@ -692,6 +777,8 @@ def renderizar_html(
     sectores_sp_hist: list[dict],
     sectores_arg_hoy: list[dict],
     detalle_empresas: dict[str, dict],
+    calibracion_modelo: list[dict],
+    senales_90d: list[dict],
 ):
     ahora_ar = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)).strftime("%d/%m/%Y %H:%M ART")
     sp_clase = "up" if var_sp500 >= 0 else "down"
@@ -769,6 +856,66 @@ def renderizar_html(
     ruedas_registradas = overperformers[0]["ruedas"] if overperformers else 1
     over_html = render_ranking_rows(overperformers)
     under_html = render_ranking_rows(underperformers)
+
+    # --- SECCIÓN MODELO +10% EN 90 DÍAS (CALIBRACIÓN + SEÑALES EN VIVO) ---
+    calibracion_cards_html = ""
+    if calibracion_modelo:
+        for cal in calibracion_modelo:
+            es_t1 = "TIPO_1" in cal["estrategia"]
+            titulo_est = "🛡️ Tipo 1 · Sobrerreacción en Empresa Sólida (Prioritaria)" if es_t1 else "🚀 Tipo 2 · Continuación de Tendencia Sostenida"
+            win_cls = "up" if cal["win_rate"] >= 60 else ("muted" if cal["win_rate"] >= 45 else "down")
+            dias_txt = f"{cal['med_dias']} días" if cal["med_dias"] else "—"
+            params_txt = ", ".join(f"{k}: {v}" for k, v in cal["params"].items())
+            calibracion_cards_html += f"""
+            <div class="alert-card {'up' if es_t1 else ''}">
+                <div class="card-top">
+                    <span style="font-weight:700; font-size:0.98rem;">{titulo_est}</span>
+                    <span class="pct {win_cls}">{cal['win_rate']:.1f}% Acierto</span>
+                </div>
+                <div class="meta" style="margin-bottom:8px;">Muestra sin outliers (P5–P95): <strong>{cal['aciertos']}/{cal['total']}</strong> señales alcanzaron +10% en ≤90d</div>
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; background:#0d1117; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:0.8rem;">
+                    <div><div class="muted">Med. Máx Retorno</div><strong class="up">{cal['med_ret']:+.2f}%</strong></div>
+                    <div><div class="muted">Peor Caída Med.</div><strong class="down">{cal['med_dd']:+.2f}%</strong></div>
+                    <div><div class="muted">Tiempo al +10%</div><strong>{dias_txt}</strong></div>
+                </div>
+                <div class="meta" style="margin-top:8px;">Parámetros calibrados: <code>{html.escape(params_txt)}</code></div>
+            </div>
+            """
+    else:
+        calibracion_cards_html = '<div class="empty-box">La calibración histórica de 2.5 años se ejecutará en la próxima corrida del workflow.</div>'
+
+    senales_activas_count = sum(1 for s in senales_90d if s["estado"] == "EN_CURSO")
+    senales_cumplidas_count = sum(1 for s in senales_90d if s["estado"] == "OBJETIVO_CUMPLIDO")
+    senales_rows_html = ""
+    for s in senales_90d:
+        tk_esc = html.escape(s["ticker"])
+        nombre_emp = meta_por_ticker.get(s["ticker"], {}).get("nombre", s["ticker"])
+        es_t1 = "TIPO 1" in s["estrategia"]
+        est_badge = (
+            '<span class="vol-badge" style="margin-left:0;">🛡️ Tipo 1</span>'
+            if es_t1
+            else '<span class="mkt-badge" style="margin-left:0;">🚀 Tipo 2</span>'
+        )
+        max_cls = "up" if s["max_ret"] >= 10.0 else ("up" if s["max_ret"] > 0 else "down")
+        if s["estado"] == "OBJETIVO_CUMPLIDO":
+            estado_badge = '<span class="badge" style="background:var(--green-bg); color:var(--green); border-color:rgba(63,185,80,0.4);">✅ +10% Cumplido</span>'
+        elif s["estado"] == "VENCIDA_SIN_OBJETIVO":
+            estado_badge = '<span class="badge" style="background:var(--red-bg); color:var(--red); border-color:rgba(248,81,73,0.4);">⏱ Vencida (90d)</span>'
+        else:
+            estado_badge = f'<span class="badge" style="color:var(--blue);">⏳ Día {s["dias"]}/90</span>'
+
+        senales_rows_html += f"""
+        <tr class="clickable-row" onclick="abrirFicha('{tk_esc}')">
+            <td><strong>{tk_esc}</strong><div class="sub-company">{html.escape(nombre_emp)}</div></td>
+            <td>{est_badge}<div class="sub-company">{html.escape(s['motivo'])}</div></td>
+            <td class="num"><strong>{s['confianza']:.0f}/100</strong></td>
+            <td class="num">{s['fecha_senal']}<div class="sub-company">Vence: {s['fecha_vencimiento']}</div></td>
+            <td class="num">US$ {s['p_entrada']:.2f}<div class="sub-company">Obj: US$ {s['p_objetivo']:.2f}</div></td>
+            <td class="num {max_cls}"><strong>{s['max_ret']:+.2f}%</strong><div class="sub-company">Hoy: US$ {s['cierre_actual']:.2f}</div></td>
+            <td class="num down">{s['peor_dd']:+.2f}%</td>
+            <td>{estado_badge}</td>
+        </tr>
+        """
 
     filas_html = ""
     for item in todos:
@@ -862,7 +1009,6 @@ def renderizar_html(
         </tr>
         """
 
-    # --- TARJETAS SECTORES ---
     def render_sectores_grid(lista_sectores: list[dict], mercado_destino: str) -> str:
         if not lista_sectores:
             return '<div class="empty-box">Sin datos sectoriales disponibles.</div>'
@@ -1004,6 +1150,7 @@ def renderizar_html(
   tr.row-highlight {{ background: rgba(255, 255, 255, 0.03); }}
   .news-col a {{ color: var(--blue); text-decoration: none; }}
   .news-col a:hover {{ text-decoration: underline; }}
+  code {{ background: #21262d; padding: 2px 6px; border-radius: 4px; font-size: 0.78rem; color: var(--blue); }}
 
   /* MODAL FICHA EMPRESA */
   .modal-backdrop {{ display: none; position: fixed; inset: 0; background: rgba(1, 4, 9, 0.78); z-index: 999; align-items: center; justify-content: center; padding: 16px; }}
@@ -1058,6 +1205,7 @@ def renderizar_html(
       <button class="sub-btn active" data-target="sp-extremos" onclick="cambiarVista('sp500', 'sp-extremos', this)">⚡ Movimientos extremos <span class="badge">{len(movers_6)}</span></button>
       <button class="sub-btn" data-target="sp-historico" onclick="cambiarVista('sp500', 'sp-historico', this)">🏆 Histórico Over / Under <span class="badge">{ruedas_registradas}d</span></button>
       <button class="sub-btn" data-target="sp-sectores" onclick="cambiarVista('sp500', 'sp-sectores', this)">📊 Por Industria <span class="badge">{len(sectores_sp_hoy)}</span></button>
+      <button class="sub-btn" data-target="sp-modelo" onclick="cambiarVista('sp500', 'sp-modelo', this)">🎯 Modelo +10% (90d) <span class="badge">{senales_activas_count} activas</span></button>
       <button class="sub-btn" data-target="sp-todas" onclick="cambiarVista('sp500', 'sp-todas', this)">📋 S&amp;P 500 Completo <span class="badge">{len(todos)}</span></button>
     </div>
 
@@ -1097,6 +1245,42 @@ def renderizar_html(
       </div>
       <div id="sec-mode-hist" class="sec-mode-panel">
         <div class="sectors-grid">{sectores_sp_hist_html}</div>
+      </div>
+    </div>
+
+    <div id="sp-modelo" class="sub-panel">
+      <div style="margin-bottom:14px;">
+        <div style="font-weight:700; font-size:1.05rem; margin-bottom:4px;">📐 Calibración Histórica (Backtest 2.5 años · Objetivo +10% en ≤90 días)</div>
+        <div class="subtitle">Evalúa cuántas señales tocaron un cierre ≥ +10% dentro de los 90 días corridos posteriores, recortando el 5% superior e inferior de outliers.</div>
+      </div>
+      <div class="rankings-grid" style="margin-bottom:22px;">
+        {calibracion_cards_html}
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <div>
+          <div style="font-weight:700; font-size:1.05rem;">🧪 Auditoría en Vivo · Señales Congeladas (Paper Trading 90d)</div>
+          <div class="subtitle">Activas: <strong>{senales_activas_count}</strong> · Objetivos +10% cumplidos: <strong class="up">{senales_cumplidas_count}</strong> · <em>Clic en una fila para ver la ficha completa</em></div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Acción</th>
+              <th>Estrategia &amp; Disparador</th>
+              <th class="num">Confianza</th>
+              <th class="num">Entrada / Vence</th>
+              <th class="num">Entrada / Obj (+10%)</th>
+              <th class="num">Máx Retorno 90d</th>
+              <th class="num">Peor Caída</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {senales_rows_html if senales_rows_html else '<tr><td colspan="8" class="muted" style="text-align:center; padding:18px;">Aún no hay señales congeladas. Se generarán automáticamente al correr el workflow.</td></tr>'}
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -1309,7 +1493,6 @@ function renderSvgChart(serie, moneda, benchNombre, benchSerie) {{
 
   const polyCoords = puntos.map(pt => `${{pt.x.toFixed(1)}},${{pt.y.toFixed(1)}}`).join(' ');
 
-  // Curva comparativa del Benchmark escalada al precio inicial de la acción
   let benchPolyHtml = '';
   let benchLegendHtml = '';
   if (benchSerie && benchSerie.length === serie.length && benchSerie[0] && benchSerie.every(v => v !== null && v !== undefined)) {{
