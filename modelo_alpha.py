@@ -32,7 +32,7 @@ SECTORES_EXCLUIDOS_TIPO2 = {"Utilities", "Consumer Staples", "Real Estate"}
 # 18 ventanas semanales consecutivas (cada 7 días) cubriendo todo Ene–Abr 2025
 FECHAS_COHORTES_AUDIT = [
     d.strftime("%Y-%m-%d")
-    for d in pd.date_range(start="2025-01-01", end="2025-04-30", freq="7D")
+    for d in pd.date_range(start="2026-07-01", end="2026-10-31", freq="7D")
 ]
 
 CLASES_EMPRESA_MAP = {
