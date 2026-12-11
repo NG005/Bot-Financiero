@@ -30,8 +30,8 @@ CAPITULACION_ESCAPE_PCT = -15.0 # Escape de cuarentena si cae >= 15% desde ATH y
 SECTORES_EXCLUIDOS_TIPO2 = {"Utilities", "Consumer Staples", "Real Estate"}
 
 # Revisión cada 3 días corridos sobre el período seleccionado
-PERIODO_INICIO_AUDIT = "2026-07-01"
-PERIODO_FIN_AUDIT = "2026-10-31"
+PERIODO_INICIO_AUDIT = "2025-01-01"
+PERIODO_FIN_AUDIT = "2025-05-31"
 FECHAS_COHORTES_AUDIT = [
     d.strftime("%Y-%m-%d")
     for d in pd.date_range(start=PERIODO_INICIO_AUDIT, end=PERIODO_FIN_AUDIT, freq="3D")
