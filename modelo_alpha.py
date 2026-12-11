@@ -18,11 +18,12 @@ MAX_SENALES_ACTIVAS = 10   # Cupo máximo de señales activas simultáneas en vi
 MAX_TIPO2_POR_CORTE = 2    # Máximo de señales Tipo 2 ultra-robustas por corte/día
 MAX_MCAP_TIPO2 = 750e9     # Evita megacaps >750B en Tipo 2
 
-# Parámetros del detector de amplitud (Market Breadth)
-UMBRAL_RUEDA_ROJA_PCT = 70.0   # >= 70% del S&P 500 en rojo en el día = rueda de venta masiva
-VENTANA_PANICO_RUEDAS = 10     # Ventana móvil de 10 ruedas para contar ruedas de venta masiva
-ALERTA_MIN_RUEDAS = 2          # 2 a 4 ruedas rojas en 10d -> modo alerta (solo capitulación fuerte)
-CRISIS_MIN_RUEDAS = 5          # >= 5 ruedas rojas en 10d -> caída libre / crisis (0 compras)
+# Parámetros del filtro estructural de Máximos Históricos (ATH) del S&P 500
+TECHO_DIST_MAX_PCT = -2.0       # A menos de 2% del ATH = pegado al techo
+TECHO_SUBA_1M_MIN_PCT = 2.0     # + suba > 2% en 21 ruedas = techo sobreextendido
+CUARENTENA_CAIDA_PCT = -5.0     # Si toca ATH reciente y cae > 5% -> cuarentena
+CUARENTENA_DIAS = 45            # Duración de cuarentena en días corridos
+CAPITULACION_ESCAPE_PCT = -15.0 # Escape de cuarentena si cae >= 15% desde ATH y frena caída
 
 SECTORES_EXCLUIDOS_TIPO2 = {"Utilities", "Consumer Staples", "Real Estate"}
 
@@ -142,17 +143,62 @@ def _calcular_indicadores_tecnicos(df_close: pd.DataFrame) -> dict[str, pd.DataF
     }
 
 
-def _calcular_conteo_panico_10d(df_close_universo: pd.DataFrame) -> pd.Series:
+def _evaluar_salud_indice_ath(sp_series: pd.Series, idx_pos: int) -> dict:
     """
-    Cuenta cuántas de las últimas 10 ruedas tuvieron >= 70% de las acciones del S&P 500 cerrando en rojo.
-    - 0 o 1: NORMAL
-    - 2 a 4: ALERTA (solo capitulación fuerte: caída 5d <= -12% y RSI <= 30)
-    - >= 5: CRISIS / CAÍDA LIBRE (0 compras)
+    Evalúa la valuación relativa del S&P 500 contra su Máximo Histórico (ATH) y su valor de hace 1 mes:
+    1. Techo sobreextendido: dist_ath >= -2.0% Y ret_1m > +2.0% -> BLOQUEADO.
+    2. Cuarentena post-techo: si marcó ATH en los últimos 30 días corridos y cayó > 5% desde ese techo,
+       bloquea durante 45 días corridos desde el techo, SALVO que caiga >= 15% y frene (ret_3d > 0).
     """
-    ret_1d_uni = (df_close_universo / df_close_universo.shift(1) - 1.0) * 100.0
-    pct_rojo_dia = (ret_1d_uni < 0.0).mean(axis=1) * 100.0
-    es_rueda_panico = (pct_rojo_dia >= UMBRAL_RUEDA_ROJA_PCT).astype(int)
-    return es_rueda_panico.rolling(VENTANA_PANICO_RUEDAS, min_periods=1).sum()
+    p_hoy = float(sp_series.iloc[idx_pos])
+    fecha_hoy = pd.Timestamp(sp_series.index[idx_pos])
+
+    serie_hasta_hoy = sp_series.iloc[: idx_pos + 1]
+    ath_val = float(serie_hasta_hoy.max())
+    ath_fecha = pd.Timestamp(serie_hasta_hoy.idxmax())
+    dist_ath_pct = ((p_hoy - ath_val) / ath_val) * 100.0 if ath_val > 0 else 0.0
+    dias_desde_ath = int((fecha_hoy - ath_fecha).days)
+
+    idx_1m = max(0, idx_pos - 21)
+    p_1m = float(sp_series.iloc[idx_1m])
+    ret_1m_pct = ((p_hoy - p_1m) / p_1m) * 100.0 if p_1m > 0 else 0.0
+
+    idx_3d = max(0, idx_pos - 3)
+    p_3d = float(sp_series.iloc[idx_3d])
+    ret_3d_pct = ((p_hoy - p_3d) / p_3d) * 100.0 if p_3d > 0 else 0.0
+
+    # 1. Bloqueo en techo caro / sobreextendido
+    if dist_ath_pct >= TECHO_DIST_MAX_PCT and ret_1m_pct > TECHO_SUBA_1M_MIN_PCT:
+        return {
+            "permitir": False,
+            "estado": "TECHO_CARO",
+            "motivo": f"S&P en techo ({dist_ath_pct:+.1f}% vs ATH, +{ret_1m_pct:.1f}% en 1m)",
+            "dist_ath": round(dist_ath_pct, 1),
+        }
+
+    # 2. Cuarentena de 45 días tras romper -5% desde un máximo histórico reciente
+    if dist_ath_pct <= CUARENTENA_CAIDA_PCT and dias_desde_ath <= CUARENTENA_DIAS:
+        # Escape por capitulación fuerte (-15% o más desde ATH) + freno de caída (ret_3d > 0)
+        if dist_ath_pct <= CAPITULACION_ESCAPE_PCT and ret_3d_pct > 0.0:
+            return {
+                "permitir": True,
+                "estado": "CAPITULACION_REBOTE",
+                "motivo": f"Descuento ATH {dist_ath_pct:.1f}% · Rebote 3d +{ret_3d_pct:.1f}%",
+                "dist_ath": round(dist_ath_pct, 1),
+            }
+        return {
+            "permitir": False,
+            "estado": "CUARENTENA_45D",
+            "motivo": f"Cuarentena post-ATH ({dist_ath_pct:.1f}% vs ATH, día {dias_desde_ath}/{CUARENTENA_DIAS})",
+            "dist_ath": round(dist_ath_pct, 1),
+        }
+
+    return {
+        "permitir": True,
+        "estado": "SALUDABLE",
+        "motivo": f"S&P {dist_ath_pct:+.1f}% vs ATH · 1m: {ret_1m_pct:+.1f}%",
+        "dist_ath": round(dist_ath_pct, 1),
+    }
 
 
 def _simular_trade_con_salida(rets_fut: pd.Series, fechas_fut: pd.DatetimeIndex, fecha_entrada: pd.Timestamp) -> dict:
@@ -209,14 +255,14 @@ def _diagnosticar_resultado(sim: dict, ret_sp: float) -> str:
 
 def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool = True) -> dict:
     """
-    1. Calibra Tipo 1 y Tipo 2 aplicando el detector de crisis por amplitud (ruedas >=70% rojo en 10d).
+    1. Calibra Tipo 1 y Tipo 2 aplicando el filtro estructural de ATH y cuarentena de 45d del S&P 500.
     2. Simula las 18 ventanas semanales de Ene–Abr 2025 con salida +10% (<=30d) / +13% (31-90d) sin SL fijo.
     """
     tickers_sp500 = [e["ticker"] for e in empresas_sp500]
     sector_map = {e["ticker"]: e["sector"] for e in empresas_sp500}
     nombre_map = {e["ticker"]: e["nombre"] for e in empresas_sp500}
 
-    logging.info("Descargando 3 años de cierres diarios + ^GSPC para calibración y amplitud 10d...")
+    logging.info("Descargando 3 años de cierres diarios + ^GSPC para calibración y filtro ATH...")
     dl_list = list(set(tickers_sp500 + ["^GSPC"]))
     data = yf.download(dl_list, period="3y", interval="1d", progress=False, threads=True)["Close"]
     data = data.ffill().dropna(axis=1, thresh=450)
@@ -227,7 +273,6 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
     sp_series = data["^GSPC"].dropna()
     df_c_all = data.drop(columns=["^GSPC"], errors="ignore")
-    ruedas_panico_10d = _calcular_conteo_panico_10d(df_c_all)
 
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
@@ -258,44 +303,37 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
     indices_eval = list(range(200, total_filas - ruedas_ventana, 5))
 
-    # --- 1. CALIBRACIÓN TIPO 1 (CON ESTADOS NORMAL / ALERTA / CRISIS) ---
+    # --- 1. CALIBRACIÓN TIPO 1 (CON FILTRO DE TECHO ATH + CUARENTENA 45D) ---
     params_t1 = {
         "caida_10d_max": -8.0,
         "rsi_max": 35.0,
-        "alerta_caida_5d_max": -12.0,
-        "alerta_rsi_max": 30.0,
-        "crisis_ruedas_10d": CRISIS_MIN_RUEDAS,
+        "rebote_1d": True,
+        "piso_sma200": 0.85,
+        "filtro_ath": "Bloqueo <2% ATH (+2% 1m) y cuarentena 45d si cae >5% (escape -15%)",
         "tp_30d": TARGET_PCT,
         "tp_90d": TARGET_PCT_EXT,
     }
     eventos_t1 = []
     for idx in indices_eval:
-        n_panico = int(ruedas_panico_10d.iloc[idx])
-        if n_panico >= CRISIS_MIN_RUEDAS:
+        fecha_ts = df_c.index[idx]
+        sp_pos = int(sp_series.index.get_indexer([fecha_ts], method="nearest")[0])
+        salud = _evaluar_salud_indice_ath(sp_series, sp_pos)
+        if not salud["permitir"]:
             continue
 
-        if n_panico >= ALERTA_MIN_RUEDAS:
-            cond = (
-                (ind["ret_5d"].iloc[idx] <= -12.0)
-                & (ind["rsi"].iloc[idx] <= 30.0)
-                & (ind["ret_1d"].iloc[idx] > 0.0)
-                & (df_c.iloc[idx] >= ind["sma200"].iloc[idx] * 0.85)
-            )
-        else:
-            cond = (
-                (ind["ret_10d"].iloc[idx] <= -8.0)
-                & (ind["rsi"].iloc[idx] <= 35.0)
-                & (ind["ret_1d"].iloc[idx] > 0.0)
-                & (df_c.iloc[idx] >= ind["sma200"].iloc[idx] * 0.85)
-            )
-
+        cond = (
+            (ind["ret_10d"].iloc[idx] <= -8.0)
+            & (ind["rsi"].iloc[idx] <= 35.0)
+            & (ind["ret_1d"].iloc[idx] > 0.0)
+            & (df_c.iloc[idx] >= ind["sma200"].iloc[idx] * 0.85)
+        )
         for tk in cond[cond].index.tolist():
             p_ent = float(df_c[tk].iloc[idx])
             futuro = df_c[tk].iloc[idx + 1 : idx + 1 + ruedas_ventana]
             if futuro.empty or p_ent <= 0:
                 continue
             rets_fut = (futuro / p_ent - 1.0) * 100.0
-            sim = _simular_trade_con_salida(rets_fut, futuro.index, df_c.index[idx])
+            sim = _simular_trade_con_salida(rets_fut, futuro.index, fecha_ts)
             eventos_t1.append({
                 "max_ret": round(sim["max_ret"], 2),
                 "min_ret": round(sim["peor_dd"], 2),
@@ -319,7 +357,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             "med_dias": int(dias_v.median()) if not dias_v.empty else None,
         }
 
-    # --- 2. CALIBRACIÓN TIPO 2 (SOLO EN MERCADO NORMAL: n_panico < 2) ---
+    # --- 2. CALIBRACIÓN TIPO 2 (FRANCOTIRADOR ULTRA-ROBUSTO) ---
     params_t2 = {
         "ret_30d_min": 9.0,
         "ret_30d_max": 18.0,
@@ -334,7 +372,10 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
     ]
     eventos_t2 = []
     for idx in indices_eval:
-        if int(ruedas_panico_10d.iloc[idx]) >= ALERTA_MIN_RUEDAS:
+        fecha_ts = df_c.index[idx]
+        sp_pos = int(sp_series.index.get_indexer([fecha_ts], method="nearest")[0])
+        salud = _evaluar_salud_indice_ath(sp_series, sp_pos)
+        if not salud["permitir"]:
             continue
 
         cond2 = (
@@ -352,7 +393,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
             if futuro.empty or p_ent <= 0:
                 continue
             rets_fut = (futuro / p_ent - 1.0) * 100.0
-            sim = _simular_trade_con_salida(rets_fut, futuro.index, df_c.index[idx])
+            sim = _simular_trade_con_salida(rets_fut, futuro.index, fecha_ts)
             eventos_t2.append({
                 "max_ret": round(sim["max_ret"], 2),
                 "min_ret": round(sim["peor_dd"], 2),
@@ -390,20 +431,16 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
         if idx < 200 or idx + ruedas_ventana >= total_filas:
             continue
 
-        n_panico = int(ruedas_panico_10d.iloc[idx])
-        if n_panico >= CRISIS_MIN_RUEDAS:
-            logging.info(
-                f"Cohorte {fecha_real_ts.strftime('%Y-%m-%d')} EN CRISIS ({n_panico}/10 ruedas >=70% rojo): 0 compras."
-            )
+        sp_idx_pos = int(sp_series.index.get_indexer([fecha_real_ts], method="nearest")[0])
+        salud = _evaluar_salud_indice_ath(sp_series, sp_idx_pos)
+        if not salud["permitir"]:
+            logging.info(f"Cohorte {fecha_real_ts.strftime('%Y-%m-%d')} BLOQUEADA: {salud['motivo']}")
             continue
-
-        modo_alerta = n_panico >= ALERTA_MIN_RUEDAS
 
         fecha_cohorte = fecha_real_ts.strftime("%Y-%m-%d")
         if fecha_cohorte != fecha_objetivo_str:
             fecha_cohorte = f"{fecha_objetivo_str} (rueda {fecha_cohorte[5:]})"
 
-        sp_idx_pos = int(sp_series.index.get_indexer([fecha_real_ts], method="nearest")[0])
         sp_ent = float(sp_series.iloc[sp_idx_pos])
         sp_fin = float(sp_series.iloc[min(len(sp_series) - 1, sp_idx_pos + ruedas_ventana)])
         ret_sp_90d = ((sp_fin - sp_ent) / sp_ent) * 100.0 if sp_ent > 0 else 0.0
@@ -426,50 +463,35 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
             sec = sector_map.get(tk, "Otros")
 
-            if modo_alerta:
-                # Estado Alerta (2 a 4 ruedas rojas en 10d): solo capitulación semanal fuerte (5d <= -12%, RSI <= 30)
-                if r5 <= -12.0 and rsi_v <= 30.0 and r1 > 0.0 and p_hoy >= s200 * 0.85:
-                    conf = min(98.0, 65.0 + abs(r5) + max(0.0, 30.0 - rsi_v) + r1 * 1.5)
-                    candidatas_t1.append({
-                        "ticker": tk,
-                        "empresa_key": _clave_empresa_unica(tk, nombre_map),
-                        "sector": sec,
-                        "estrategia": "TIPO 1 · Capitulación",
-                        "motivo": f"Alerta ({n_panico}/10 rojas) · Caída 5d: {r5:.1f}% · Rebote: +{r1:.1f}% · RSI: {rsi_v:.0f}",
-                        "confianza": round(conf, 1),
-                        "precio": p_hoy,
-                    })
-            else:
-                # Estado Normal (0 a 1 rueda roja en 10d)
-                if r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.85:
-                    conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v) + r1 * 1.5)
-                    candidatas_t1.append({
-                        "ticker": tk,
-                        "empresa_key": _clave_empresa_unica(tk, nombre_map),
-                        "sector": sec,
-                        "estrategia": "TIPO 1 · Oportunidad",
-                        "motivo": f"Normal ({n_panico}/10 rojas) · Caída 10d: {r10:.1f}% · Rebote: +{r1:.1f}% · RSI: {rsi_v:.0f}",
-                        "confianza": round(conf, 1),
-                        "precio": p_hoy,
-                    })
-                elif (
-                    sec not in SECTORES_EXCLUIDOS_TIPO2
-                    and mcap_map.get(tk, 0) <= MAX_MCAP_TIPO2
-                    and p_hoy > s50 > s200
-                    and 9.0 <= r30 <= 18.0
-                    and r5 >= 1.5
-                    and 54.0 <= rsi_v <= 59.0
-                ):
-                    conf = min(94.0, 65.0 + r30 * 0.7 + r5 * 0.8 - abs(rsi_v - 56.0) * 1.5)
-                    candidatas_t2.append({
-                        "ticker": tk,
-                        "empresa_key": _clave_empresa_unica(tk, nombre_map),
-                        "sector": sec,
-                        "estrategia": "TIPO 2 · Selectiva",
-                        "motivo": f"Suba 30d: +{r30:.1f}% · 5d: +{r5:.1f}% · RSI: {rsi_v:.0f}",
-                        "confianza": round(conf, 1),
-                        "precio": p_hoy,
-                    })
+            if r10 <= -8.0 and rsi_v <= 35.0 and r1 > 0.0 and p_hoy >= s200 * 0.85:
+                conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v) + r1 * 1.5)
+                candidatas_t1.append({
+                    "ticker": tk,
+                    "empresa_key": _clave_empresa_unica(tk, nombre_map),
+                    "sector": sec,
+                    "estrategia": "TIPO 1 · Oportunidad",
+                    "motivo": f"Caída 10d: {r10:.1f}% · Rebote: +{r1:.1f}% · RSI: {rsi_v:.0f} ({salud['motivo']})",
+                    "confianza": round(conf, 1),
+                    "precio": p_hoy,
+                })
+            elif (
+                sec not in SECTORES_EXCLUIDOS_TIPO2
+                and mcap_map.get(tk, 0) <= MAX_MCAP_TIPO2
+                and p_hoy > s50 > s200
+                and 9.0 <= r30 <= 18.0
+                and r5 >= 1.5
+                and 54.0 <= rsi_v <= 59.0
+            ):
+                conf = min(94.0, 65.0 + r30 * 0.7 + r5 * 0.8 - abs(rsi_v - 56.0) * 1.5)
+                candidatas_t2.append({
+                    "ticker": tk,
+                    "empresa_key": _clave_empresa_unica(tk, nombre_map),
+                    "sector": sec,
+                    "estrategia": "TIPO 2 · Selectiva",
+                    "motivo": f"Suba 30d: +{r30:.1f}% · 5d: +{r5:.1f}% · RSI: {rsi_v:.0f} ({salud['motivo']})",
+                    "confianza": round(conf, 1),
+                    "precio": p_hoy,
+                })
 
         candidatas_t1.sort(key=lambda x: -x["confianza"])
         candidatas_t2.sort(key=lambda x: -x["confianza"])
@@ -579,7 +601,7 @@ def calibrar_y_simular_cohortes(empresas_sp500: list[dict], guardar_en_db: bool 
 
         conn.commit()
         conn.close()
-        logging.info(f"Simulación 90d (+10%/+13% sin SL · amplitud 10d): {len(registros_cohortes)} señales auditadas.")
+        logging.info(f"Simulación 90d (+10%/+13% sin SL · filtro ATH): {len(registros_cohortes)} señales auditadas.")
 
     return {"tipo_1": mejor_t1, "tipo_2": mejor_t2}
 
@@ -591,7 +613,7 @@ def escanear_y_actualizar_senales_90d(
 ):
     """
     1. Audita señales EN_CURSO en 90d (+10% <=30d, +13% 31-90d, sin SL fijo).
-    2. Publica nuevas oportunidades aplicando el semáforo de amplitud 10d (Normal / Alerta / Crisis).
+    2. Publica nuevas oportunidades aplicando el filtro de ATH y cuarentena de 45d del S&P 500.
     """
     if not fecha_rueda or not cierres_hoy:
         return
@@ -663,21 +685,22 @@ def escanear_y_actualizar_senales_90d(
     cupos_libres = max(0, MAX_SENALES_ACTIVAS - activas_actuales)
 
     if cupos_libres > 0:
-        data_rec = yf.download(tickers_sp500, period="1y", interval="1d", progress=False, threads=True)["Close"]
+        dl_rec = list(set(tickers_sp500 + ["^GSPC"]))
+        data_rec = yf.download(dl_rec, period="2y", interval="1d", progress=False, threads=True)["Close"]
         data_rec = data_rec.ffill().dropna(axis=1, thresh=180)
 
-        ruedas_panico_rec = _calcular_conteo_panico_10d(data_rec)
-        n_panico_hoy = int(ruedas_panico_rec.iloc[-1])
+        if "^GSPC" in data_rec.columns:
+            sp_rec = data_rec["^GSPC"].dropna()
+            salud_hoy = _evaluar_salud_indice_ath(sp_rec, len(sp_rec) - 1)
+            if not salud_hoy["permitir"]:
+                logging.info(f"Radar en PAUSA ({fecha_rueda}): {salud_hoy['motivo']}.")
+                conn.commit()
+                conn.close()
+                return
+            data_rec = data_rec.drop(columns=["^GSPC"], errors="ignore")
+        else:
+            salud_hoy = {"motivo": "S&P normal"}
 
-        if n_panico_hoy >= CRISIS_MIN_RUEDAS:
-            logging.info(
-                f"Radar en CRISIS ({fecha_rueda}): {n_panico_hoy}/10 ruedas con >=70% S&P en rojo. 0 compras."
-            )
-            conn.commit()
-            conn.close()
-            return
-
-        modo_alerta = n_panico_hoy >= ALERTA_MIN_RUEDAS
         ind = _calcular_indicadores_tecnicos(data_rec)
 
         cur.execute("SELECT ticker, datos_json FROM fundamentales_cache")
@@ -725,48 +748,35 @@ def escanear_y_actualizar_senales_90d(
             if (roe is not None and roe < 0.05) or (margen is not None and margen < 0.0):
                 continue
 
-            if modo_alerta:
-                if r5_hoy <= -12.0 and rsi_hoy <= 30.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.85:
-                    confianza = min(98.0, 65.0 + abs(r5_hoy) + max(0.0, 30.0 - rsi_hoy) + r1_hoy * 1.5 + min(15.0, upside * 0.4))
-                    candidatas_t1.append({
-                        "ticker": tk,
-                        "empresa_key": emp_key,
-                        "sector": sec,
-                        "estrategia": "TIPO 1 · Capitulación",
-                        "motivo": f"Alerta ({n_panico_hoy}/10 rojas) · Caída 5d: {r5_hoy:.1f}% · Rebote: +{r1_hoy:.1f}% · RSI: {rsi_hoy:.0f}",
-                        "confianza": round(confianza, 1),
-                        "precio": p_hoy,
-                    })
-            else:
-                if r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.85:
-                    confianza = min(98.0, 62.0 + abs(r10_hoy) + max(0.0, 35.0 - rsi_hoy) + r1_hoy * 1.5 + min(15.0, upside * 0.4))
-                    candidatas_t1.append({
-                        "ticker": tk,
-                        "empresa_key": emp_key,
-                        "sector": sec,
-                        "estrategia": "TIPO 1 · Oportunidad",
-                        "motivo": f"Normal ({n_panico_hoy}/10 rojas) · Caída 10d: {r10_hoy:.1f}% · Rebote: +{r1_hoy:.1f}% · RSI: {rsi_hoy:.0f}",
-                        "confianza": round(confianza, 1),
-                        "precio": p_hoy,
-                    })
-                elif (
-                    sec not in SECTORES_EXCLUIDOS_TIPO2
-                    and mcap <= MAX_MCAP_TIPO2
-                    and p_hoy > sma50_hoy > sma200_hoy
-                    and 9.0 <= r30_hoy <= 18.0
-                    and r5_hoy >= 1.5
-                    and 54.0 <= rsi_hoy <= 59.0
-                ):
-                    confianza = min(94.0, 65.0 + r30_hoy * 0.7 + r5_hoy * 0.8 - abs(rsi_hoy - 56.0) * 1.5 + min(10.0, upside * 0.3))
-                    candidatas_t2.append({
-                        "ticker": tk,
-                        "empresa_key": emp_key,
-                        "sector": sec,
-                        "estrategia": "TIPO 2 · Selectiva",
-                        "motivo": f"Suba 30d: +{r30_hoy:.1f}% · 5d: +{r5_hoy:.1f}% · RSI: {rsi_hoy:.0f}",
-                        "confianza": round(confianza, 1),
-                        "precio": p_hoy,
-                    })
+            if r10_hoy <= -8.0 and rsi_hoy <= 35.0 and r1_hoy > 0.0 and p_hoy >= sma200_hoy * 0.85:
+                confianza = min(98.0, 62.0 + abs(r10_hoy) + max(0.0, 35.0 - rsi_hoy) + r1_hoy * 1.5 + min(15.0, upside * 0.4))
+                candidatas_t1.append({
+                    "ticker": tk,
+                    "empresa_key": emp_key,
+                    "sector": sec,
+                    "estrategia": "TIPO 1 · Oportunidad",
+                    "motivo": f"Caída 10d: {r10_hoy:.1f}% · Rebote: +{r1_hoy:.1f}% · RSI: {rsi_hoy:.0f} ({salud_hoy['motivo']})",
+                    "confianza": round(confianza, 1),
+                    "precio": p_hoy,
+                })
+            elif (
+                sec not in SECTORES_EXCLUIDOS_TIPO2
+                and mcap <= MAX_MCAP_TIPO2
+                and p_hoy > sma50_hoy > sma200_hoy
+                and 9.0 <= r30_hoy <= 18.0
+                and r5_hoy >= 1.5
+                and 54.0 <= rsi_hoy <= 59.0
+            ):
+                confianza = min(94.0, 65.0 + r30_hoy * 0.7 + r5_hoy * 0.8 - abs(rsi_hoy - 56.0) * 1.5 + min(10.0, upside * 0.3))
+                candidatas_t2.append({
+                    "ticker": tk,
+                    "empresa_key": emp_key,
+                    "sector": sec,
+                    "estrategia": "TIPO 2 · Selectiva",
+                    "motivo": f"Suba 30d: +{r30_hoy:.1f}% · 5d: +{r5_hoy:.1f}% · RSI: {rsi_hoy:.0f} ({salud_hoy['motivo']})",
+                    "confianza": round(confianza, 1),
+                    "precio": p_hoy,
+                })
 
         candidatas_t1.sort(key=lambda x: -x["confianza"])
         candidatas_t2.sort(key=lambda x: -x["confianza"])
@@ -824,7 +834,7 @@ def escanear_y_actualizar_senales_90d(
                 """,
                 nuevos_reg,
             )
-            logging.info(f"Modelo +10%/+13% (90d): Agregadas {len(nuevos_reg)} oportunidades ({n_panico_hoy}/10 rojas).")
+            logging.info(f"Modelo +10%/+13% (90d): Agregadas {len(nuevos_reg)} oportunidades ({salud_hoy['motivo']}).")
 
     conn.commit()
     conn.close()
