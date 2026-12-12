@@ -957,7 +957,7 @@ def simular_cartera_anual(
     nombre_map = {e["ticker"]: e["nombre"] for e in empresas_sp500}
 
     dl_list = list(set(tickers_sp500 + ["^GSPC"]))
-    data = yf.download(dl_list, period="3y", interval="1d", progress=False, threads=True)["Close"]
+    data = yf.download(dl_list, period="5y", interval="1d", progress=False, threads=True)["Close"]
     data = data.ffill().dropna(axis=1, thresh=450)
 
     sp_series = data["^GSPC"].dropna()
