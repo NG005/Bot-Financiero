@@ -936,5 +936,200 @@ def escanear_y_actualizar_senales_90d(
             )
             logging.info(f"Modelo final +17%/+9% (90d): Agregadas {len(nuevos_reg)} oportunidades ({salud_hoy['motivo']}).")
 
+    def simular_cartera_anual(
+    empresas_sp500: list[dict],
+    capital_inicial: float = 1000.0,
+    fecha_inicio: str = "2025-01-01",
+    fecha_fin: str = "2025-12-31",
+    max_cupos: int = 10,
+) -> dict:
+    """
+    Simula rueda por rueda una cartera real con capital compuesto entre fecha_inicio y fecha_fin:
+    - Administra hasta `max_cupos` posiciones simultáneas sin superponer empresas.
+    - Cobra +17% (<=30d) o +9% (31-90d) y reinvierte el capital liberado en los siguientes cortes.
+    - Devuelve el capital final al cierre del período, retorno total %, cantidad de trades y curva mensual.
+    """
+    tickers_sp500 = [e["ticker"] for e in empresas_sp500]
+    sector_map = {e["ticker"]: e["sector"] for e in empresas_sp500}
+    nombre_map = {e["ticker"]: e["nombre"] for e in empresas_sp500}
+
+    dl_list = list(set(tickers_sp500 + ["^GSPC"]))
+    data = yf.download(dl_list, period="3y", interval="1d", progress=False, threads=True)["Close"]
+    data = data.ffill().dropna(axis=1, thresh=450)
+
+    sp_series = data["^GSPC"].dropna()
+    df_c_all = data.drop(columns=["^GSPC"], errors="ignore")
+
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("SELECT ticker, datos_json FROM fundamentales_cache")
+    tickers_sanos = set()
+    mcap_map: dict[str, float] = {}
+    for tk, raw in cur.fetchall():
+        try:
+            f = json.loads(raw)
+            roe = f.get("roe")
+            margen = f.get("margen")
+            if f.get("mcap"):
+                mcap_map[tk] = float(f["mcap"])
+            if (roe is None or roe > 0.05) and (margen is None or margen > 0.02):
+                tickers_sanos.add(tk)
+        except Exception:
+            continue
+    conn.close()
+
+    cols_validas = [c for c in df_c_all.columns if not tickers_sanos or c in tickers_sanos]
+    df_c = df_c_all[cols_validas]
+    ind = _calcular_indicadores_tecnicos(df_c)
+
+    fechas_dt = pd.to_datetime(df_c.index)
+    ts_ini = pd.Timestamp(fecha_inicio)
+    ts_fin = pd.Timestamp(fecha_fin)
+
+    efectivo = float(capital_inicial)
+    posiciones_abiertas = []  # lista de dicts con monto, precio_entrada, fecha_entrada, ticker, empresa_key
+    historial_cerradas = []
+    curva_mensual = {}
+    ultimo_corte_eval = None
+
+    for idx, fecha_ts in enumerate(fechas_dt):
+        if fecha_ts < ts_ini or idx < 200:
+            continue
+        if fecha_ts > ts_fin:
+            break
+
+        # 1. Revisar cierres de posiciones abiertas en esta rueda
+        siguientes_abiertas = []
+        for pos in posiciones_abiertas:
+            p_act = float(df_c[pos["ticker"]].iloc[idx])
+            dias = int((fecha_ts - pos["fecha_entrada"]).days)
+            ret_pct = ((p_act - pos["precio_entrada"]) / pos["precio_entrada"]) * 100.0
+            target_hoy = TARGET_PCT if dias <= DIAS_TRAMO_1 else TARGET_PCT_EXT
+
+            if ret_pct >= target_hoy:
+                # Cobra exactamente al target (+17% o +9%)
+                monto_final = pos["monto"] * (1.0 + target_hoy / 100.0)
+                efectivo += monto_final
+                historial_cerradas.append((pos["ticker"], pos["estrategia"], target_hoy, dias))
+            elif dias >= VENTANA_DIAS or fecha_ts == fechas_dt[fechas_dt <= ts_fin][-1]:
+                # Cierra al vencimiento de 90 días o al 31/12 al valor de mercado
+                monto_final = pos["monto"] * (1.0 + ret_pct / 100.0)
+                efectivo += monto_final
+                historial_cerradas.append((pos["ticker"], pos["estrategia"], round(ret_pct, 2), dias))
+            else:
+                siguientes_abiertas.append(pos)
+
+        posiciones_abiertas = siguientes_abiertas
+
+        # 2. Evaluar nuevas entradas cada 3 días corridos si hay cupos libres
+        cupos_libres = max_cupos - len(posiciones_abiertas)
+        puede_evaluar = (ultimo_corte_eval is None) or ((fecha_ts - ultimo_corte_eval).days >= 3)
+
+        if cupos_libres > 0 and puede_evaluar and fecha_ts < ts_fin - pd.Timedelta(days=5):
+            ultimo_corte_eval = fecha_ts
+            sp_pos = int(sp_series.index.get_indexer([fecha_ts], method="nearest")[0])
+            salud = _evaluar_salud_indice_ath(sp_series, sp_pos)
+
+            if salud["permitir"]:
+                empresas_en_cartera = {p["empresa_key"] for p in posiciones_abiertas}
+                candidatas_t1 = []
+                candidatas_t2 = []
+
+                for tk in df_c.columns:
+                    emp_key = _clave_empresa_unica(tk, nombre_map)
+                    if emp_key in empresas_en_cartera:
+                        continue
+
+                    p_hoy = float(df_c[tk].iloc[idx])
+                    r1 = float(ind["ret_1d"][tk].iloc[idx])
+                    r5 = float(ind["ret_5d"][tk].iloc[idx])
+                    r10 = float(ind["ret_10d"][tk].iloc[idx])
+                    r30 = float(ind["ret_30d"][tk].iloc[idx])
+                    rsi_v = float(ind["rsi"][tk].iloc[idx])
+                    s50 = float(ind["sma50"][tk].iloc[idx])
+                    s200 = float(ind["sma200"][tk].iloc[idx])
+
+                    if any(np.isnan(x) for x in [p_hoy, r1, r5, r10, r30, rsi_v, s50, s200]):
+                        continue
+
+                    sec = sector_map.get(tk, "Otros")
+                    if r10 <= -8.0 and rsi_v <= 35.0 and r1 >= REBOTE_MIN_TIPO1 and p_hoy >= s200 * 0.85:
+                        conf = min(98.0, 62.0 + abs(r10) + max(0.0, 35.0 - rsi_v) + r1 * 1.5)
+                        candidatas_t1.append((conf, tk, emp_key, "TIPO 1", p_hoy))
+                    elif (
+                        salud["permitir_t2"]
+                        and sec not in SECTORES_EXCLUIDOS_TIPO2
+                        and mcap_map.get(tk, 0) <= MAX_MCAP_TIPO2
+                        and p_hoy > s50 > s200
+                        and 9.0 <= r30 <= 18.0
+                        and TIPO2_RET_5D_MIN <= r5 <= TIPO2_RET_5D_MAX
+                        and TIPO2_RSI_MIN <= rsi_v <= TIPO2_RSI_MAX
+                    ):
+                        conf = min(94.0, 65.0 + r30 * 0.7 + r5 * 0.8 - abs(rsi_v - 55.5) * 1.5)
+                        candidatas_t2.append((conf, tk, emp_key, "TIPO 2", p_hoy))
+
+                candidatas_t1.sort(key=lambda x: -x[0])
+                candidatas_t2.sort(key=lambda x: -x[0])
+
+                elegidas = []
+                for item in candidatas_t1:
+                    if len(elegidas) >= cupos_libres:
+                        break
+                    if item[2] not in empresas_en_cartera:
+                        empresas_en_cartera.add(item[2])
+                        elegidas.append(item)
+
+                t2_cnt = 0
+                for item in candidatas_t2:
+                    if len(elegidas) >= cupos_libres or t2_cnt >= MAX_TIPO2_POR_CORTE:
+                        break
+                    if item[2] not in empresas_en_cartera:
+                        empresas_en_cartera.add(item[2])
+                        elegidas.append(item)
+                        t2_cnt += 1
+
+                for _, tk, emp_key, est, p_hoy in elegidas:
+                    cupos_restantes = max_cupos - len(posiciones_abiertas)
+                    if cupos_restantes <= 0 or efectivo <= 1.0:
+                        break
+                    monto_asignado = efectivo / cupos_restantes
+                    efectivo -= monto_asignado
+                    posiciones_abiertas.append({
+                        "ticker": tk,
+                        "empresa_key": emp_key,
+                        "estrategia": est,
+                        "precio_entrada": p_hoy,
+                        "fecha_entrada": fecha_ts,
+                        "monto": monto_asignado,
+                    })
+
+        # 3. Valuación diaria de la cartera total (efectivo + posiciones abiertas)
+        valor_abiertas = sum(
+            p["monto"] * (float(df_c[p["ticker"]].iloc[idx]) / p["precio_entrada"])
+            for p in posiciones_abiertas
+        )
+        patrimonio_hoy = efectivo + valor_abiertas
+        curva_mensual[fecha_ts.strftime("%Y-%m")] = round(patrimonio_hoy, 2)
+
+    capital_final = round(efectivo, 2)
+    retorno_total_pct = round(((capital_final - capital_inicial) / capital_inicial) * 100.0, 2)
+    aciertos = sum(1 for _, _, r, _ in historial_cerradas if r >= TARGET_PCT_EXT - 0.01)
+
+    resumen = {
+        "capital_inicial": capital_inicial,
+        "capital_final": capital_final,
+        "retorno_total_pct": retorno_total_pct,
+        "total_operaciones": len(historial_cerradas),
+        "aciertos": aciertos,
+        "win_rate_pct": round((aciertos / len(historial_cerradas)) * 100.0, 1) if historial_cerradas else 0.0,
+        "curva_mensual": curva_mensual,
+    }
+    logging.info(
+        f"SIMULACIÓN CARTERA ({fecha_inicio} a {fecha_fin} · {max_cupos} cupos): "
+        f"US$ {capital_inicial:,.2f} -> US$ {capital_final:,.2f} ({retorno_total_pct:+.2f}%) · "
+        f"{aciertos}/{len(historial_cerradas)} aciertos ({resumen['win_rate_pct']}%)"
+    )
+    return resumen
+
     conn.commit()
     conn.close()
