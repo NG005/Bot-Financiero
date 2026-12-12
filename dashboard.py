@@ -697,8 +697,8 @@ def generar_dashboard():
         # Si todavía no se generó la simulación de 80 filas (4 fechas x 20), la ejecuta ahora
         if True:
             modelo_alpha.calibrar_y_simular_cohortes(empresas, guardar_en_db=True)
-            simular_cartera_anual(empresas, capital_inicial=1000.0, max_cupos=10)
-            simular_cartera_anual(empresas, capital_inicial=1000.0, max_cupos=6)
+            modelo_alpha.simular_cartera_anual(empresas, capital_inicial=1000.0, max_cupos=10)
+            modelo_alpha.simular_cartera_anual(empresas, capital_inicial=1000.0, max_cupos=6)
         modelo_alpha.escanear_y_actualizar_senales_90d(empresas, fecha_rueda, cierres_hoy_map)
     except Exception as e:
         logging.error(f"Error ejecutando modelo_alpha: {e}")
