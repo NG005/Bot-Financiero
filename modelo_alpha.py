@@ -936,7 +936,10 @@ def escanear_y_actualizar_senales_90d(
             )
             logging.info(f"Modelo final +17%/+9% (90d): Agregadas {len(nuevos_reg)} oportunidades ({salud_hoy['motivo']}).")
 
-    def simular_cartera_anual(
+    conn.commit()
+    conn.close()
+
+def simular_cartera_anual(
     empresas_sp500: list[dict],
     capital_inicial: float = 1000.0,
     fecha_inicio: str = "2025-01-01",
@@ -1130,6 +1133,3 @@ def escanear_y_actualizar_senales_90d(
         f"{aciertos}/{len(historial_cerradas)} aciertos ({resumen['win_rate_pct']}%)"
     )
     return resumen
-
-    conn.commit()
-    conn.close()
